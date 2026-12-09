@@ -70,6 +70,7 @@
         .qr-prod-row { font-size: 0.95rem; color: var(--blu); padding: 3px 0; border-bottom: 1px solid #eee; }
         .qr-prod-row:last-child { border-bottom: none; }
         .qr-tot { font-size: 1.4rem; color: var(--ora); margin-bottom: 15px; }
+        .qr-bloccato { background: #FEE5D4; color: var(--rosso); border-radius: 10px; padding: 12px; margin-bottom: 12px; font-size: 0.95rem; }
         .btn-prendi { width: 100%; padding: 16px; background: var(--ver); color: white; border: none; border-radius: 12px; font-size: 1.2rem; font-family: 'Barlow', sans-serif; font-weight: 900; cursor: pointer; margin-bottom: 10px; }
         .btn-lascia { width: 100%; padding: 14px; background: none; border: 2px solid #ddd; border-radius: 12px; font-size: 1rem; color: #aaa; font-family: 'Barlow', sans-serif; font-weight: 900; cursor: pointer; }
 
@@ -135,7 +136,7 @@
     <div class="qr-box">
         <div id="qr-content"></div>
         <button class="btn-prendi" id="btn-prendi" onclick="prendiOrdine()">🛵 PRENDI</button>
-        <button class="btn-lascia" onclick="chiudiQR()">LASCIA</button>
+        <button class="btn-lascia" id="btn-lascia" onclick="chiudiQR()">LASCIA</button>
     </div>
 </div>
 
@@ -164,10 +165,9 @@
     let cPin = "";
     let ordiniTutti = [];
     let sessionRiderId = localStorage.getItem('riderId') || null;
-    let qrOrdineKey = null; // chiave ordine da QR
-    let qrOrdine = null;   // dati ordine da QR
+    let qrOrdineKey = null;
+    let qrOrdine = null;
 
-    // Leggi parametro ?ordine= dall'URL
     var urlParams = new URLSearchParams(window.location.search);
     var ordineKeyQR = urlParams.get('ordine');
 
@@ -178,7 +178,6 @@
             riderSelezionato = { id: sessionRiderId, ...riders[sessionRiderId] };
             document.getElementById('rider-nome-header').textContent = riderSelezionato.nome;
             renderConsegne();
-            // Se c'è un ordine da QR e il rider è già loggato, mostra subito
             if(ordineKeyQR) apriQROrdine(ordineKeyQR);
         }
     });
@@ -191,8 +190,12 @@
     ordiniRef.on('value', (snap) => {
         ordiniTutti = [];
         snap.forEach(child => { let o = child.val(); o._key = child.key; ordiniTutti.push(o); });
-        ordiniTutti.sort((a,b) => a.ora.localeCompare(b.ora));
+        ordiniTutti.sort((a,b) => (a.ora||'').localeCompare(b.ora||''));
         if(riderSelezionato) renderConsegne();
+        if(qrOrdineKey && document.getElementById('qr-overlay').classList.contains('show')) {
+            var aggiornato = ordiniTutti.find(function(o){ return o._key === qrOrdineKey; });
+            if(aggiornato) { qrOrdine = aggiornato; mostraQRCard(aggiornato); }
+        }
         document.getElementById('fb-status').textContent = '🟢 sync';
     });
 
@@ -253,7 +256,6 @@
             document.getElementById('app-rider').style.display = 'block';
             document.getElementById('rider-nome-header').textContent = riderSelezionato.nome;
             renderConsegne();
-            // Se c'era un ordine da QR, mostralo dopo il login
             if(ordineKeyQR) apriQROrdine(ordineKeyQR);
         } else {
             document.getElementById('pin-error').style.display = 'block';
@@ -277,6 +279,10 @@
         if(t === 'a' || t === 'b') renderConsegne();
     }
 
+    function isOrdineGiaPreso(o) {
+        return Boolean(o && o.riderId) || (o && (o.stato === 'assegnato' || o.stato === 'consegnato'));
+    }
+
     // ── OVERLAY QR ORDINE ──────────────────────────────────────────
     function apriQROrdine(key) {
         var ordine = null;
@@ -284,7 +290,6 @@
             if(ordiniTutti[i]._key === key){ ordine = ordiniTutti[i]; break; }
         }
         if(!ordine) {
-            // Carica direttamente da Firebase se non ancora in memoria
             ordiniRef.child(key).once('value', function(snap){
                 var o = snap.val();
                 if(!o) return;
@@ -304,30 +309,63 @@
         var prodHtml = (o.prodotti||[]).map(function(p){
             return `<div class="qr-prod-row">${p.q} ${p.isGf?'[GF] ':''}${p.g.toUpperCase()}</div>`;
         }).join('');
-        var riderAttuale = o.riderId && riders[o.riderId] ? '🛵 Assegnato a: '+riders[o.riderId].nome : '';
+        var giaPreso = isOrdineGiaPreso(o);
+        var nomeRider = (o.riderId && riders[o.riderId]) ? riders[o.riderId].nome : 'UN ALTRO RIDER';
+        var avvisoHtml = giaPreso
+            ? `<div class="qr-bloccato">🔒 ORDINE GIÀ ASSEGNATO A <b>${nomeRider}</b><br><small>Può essere preso solo se sganciato da Dispatch o DeliveryX.</small></div>`
+            : '';
         document.getElementById('qr-content').innerHTML = `
             <div class="qr-num">${o.num} &nbsp; 🕒 ${o.ora}</div>
             <div class="qr-cog">👤 ${o.cog}</div>
             <div class="qr-ind">📍 ${o.ind}</div>
-            ${riderAttuale?`<div style="font-size:0.85rem;color:var(--ora);margin-bottom:10px;">${riderAttuale}</div>`:''}
+            ${avvisoHtml}
             <div class="qr-prods">${prodHtml}</div>
             <div class="qr-tot">${o.tot}</div>`;
+        var btnPrendi = document.getElementById('btn-prendi');
+        var btnLascia = document.getElementById('btn-lascia');
+        if(giaPreso) {
+            btnPrendi.style.display = 'none';
+            btnLascia.textContent = 'CHIUDI';
+        } else {
+            btnPrendi.style.display = 'block';
+            btnPrendi.disabled = false;
+            btnLascia.textContent = 'LASCIA';
+        }
         document.getElementById('qr-overlay').classList.add('show');
     }
 
     function prendiOrdine() {
         if(!qrOrdineKey || !riderSelezionato) return;
-        ordiniRef.child(qrOrdineKey).update({
-            stato: 'assegnato',
-            riderId: riderSelezionato.id,
-            tsAssegnato: firebase.database.ServerValue.TIMESTAMP
+        var btnPrendi = document.getElementById('btn-prendi');
+        btnPrendi.disabled = true;
+        var mioId = riderSelezionato.id;
+
+        ordiniRef.child(qrOrdineKey).transaction(function(current) {
+            if(!current) return current;
+            if(current.riderId || current.stato === 'assegnato' || current.stato === 'consegnato') {
+                return; // abort: già preso da qualcuno
+            }
+            current.stato = 'assegnato';
+            current.riderId = mioId;
+            current.tsAssegnato = Date.now();
+            return current;
+        }, function(error, committed, snapshot) {
+            if(error) {
+                btnPrendi.disabled = false;
+                alert('Errore durante la presa ordine. Riprova.');
+                return;
+            }
+            if(!committed) {
+                var val = snapshot && snapshot.val();
+                mostraQRCard(val || qrOrdine || {});
+                return;
+            }
+            chiudiQR();
+            if(window.history && window.history.replaceState) {
+                window.history.replaceState({}, '', window.location.pathname);
+            }
+            ordineKeyQR = null;
         });
-        chiudiQR();
-        // Pulisci URL senza ricaricare la pagina
-        if(window.history && window.history.replaceState) {
-            window.history.replaceState({}, '', window.location.pathname);
-        }
-        ordineKeyQR = null;
     }
 
     function chiudiQR() {
@@ -366,7 +404,7 @@
         container.innerHTML = lista.map(function(o){
             var prodHtml = o.prodotti.map(function(p){
                 var col = p.isGf ? 'var(--ver)' : p.tipo==='1' ? 'var(--rosso)' : p.tipo==='2' ? 'var(--bibite)' : p.tipo==='3' ? '#8B6914' : 'inherit';
-                return `<div class="card-prod-row" style="color:${col}"><span class="card-prod-desc">${p.isGf?'[GF] ':''}${p.q} ${p.g}</span><span class="card-prod-val">${p.v.toFixed(2)}€</span></div>`;
+                return `<div class="card-prod-row" style="color:${col}"><span class="card-prod-desc">${p.isGf?'[GF] ':''}${p.q} ${p.g}</span><span class="card-prod-val">${Number(p.v||0).toFixed(2)}€</span></div>`;
             }).join('');
             var notaHtml = o.nota ? `<div style="margin-top:5px;font-size:1rem;color:var(--ora);">📝 ${o.nota}</div>` : '';
             var btnConsegnato = !isCompletate ? `<button class="btn-consegnato" onclick="segnaConsegnato('${o._key}')">✅ CONSEGNATO</button>` : '';
@@ -385,7 +423,7 @@
                     <div class="card-list-text">${prodHtml}
                         <div class="card-prod-row" style="margin-top:2px;border-top:1px dashed #ddd;padding-top:2px;">
                             <span class="card-prod-desc">🛵 CONSEGNA</span>
-                            <span class="card-prod-val">${o.costoCons.toFixed(2)}€</span>
+                            <span class="card-prod-val">${Number(o.costoCons||0).toFixed(2)}€</span>
                         </div>
                     </div>
                 </div>
@@ -406,13 +444,13 @@
     }
 
     function segnaConsegnato(key) {
-        ordiniRef.child(key).update({ stato: 'consegnato', tsConsegnato: firebase.database.ServerValue.TIMESTAMP });
+        ordiniRef.child(key).update({ stato: 'consegnato', tsConsegnato: Date.now() });
         setTimeout(function(){
             if(!riderSelezionato) return;
             var mie = ordiniTutti.filter(function(o){ return o.riderId === riderSelezionato.id; });
             var rimanenti = mie.filter(function(o){ return o.stato !== 'consegnato' && o._key !== key; });
             if(rimanenti.length === 0) {
-                ridersRef.child(riderSelezionato.id).update({ inRientro: true, tsRientro: firebase.database.ServerValue.TIMESTAMP });
+                ridersRef.child(riderSelezionato.id).update({ inRientro: true, tsRientro: Date.now() });
             }
         }, 500);
     }
