@@ -18,6 +18,24 @@
         .tab-content { display: none; }
         .tab-content.show { display: block; }
         .input-big { width: 100%; padding: 12px; border: 2px solid var(--bor); border-radius: 10px; font-size: 1.1rem; margin-bottom: 12px; outline: none; text-transform: uppercase; color: var(--blu); background: white; font-weight: 900; }
+
+        /* ── COSTI CONSEGNA & ORARI TAB CLIENTE ── */
+        .section-label { font-size: 0.85rem; color: var(--blu); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block; }
+        .cost-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+        .cost-btn { aspect-ratio: 1 / 1; min-height: 64px; background: white; border: 2px solid var(--blu); border-radius: 12px; color: var(--blu); font-size: 1.05rem; font-weight: 900; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: all 0.15s ease; }
+        .cost-btn.active { background: var(--ora); border-color: var(--ora); color: white; }
+        .cost-custom-wrap { display: none; margin-bottom: 14px; background: white; padding: 10px; border-radius: 12px; border: 2px solid var(--ora); }
+        .cost-custom-wrap.open { display: block; }
+        .cost-custom-input { width: 100%; padding: 10px 12px; border: 2px solid var(--bor); border-radius: 8px; font-size: 1.1rem; font-weight: 900; color: var(--blu); outline: none; }
+        .cost-custom-input:focus { border-color: var(--ora); }
+
+        .orari-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 24px; }
+        .time-slot-btn { position: relative; min-height: 54px; background: white; border: 2px solid var(--blu); border-radius: 12px; color: var(--blu); font-size: 1.15rem; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease; }
+        .time-slot-btn.active { background: var(--ora); border-color: var(--ora); color: white; }
+        .time-slot-count { position: absolute; top: 4px; right: 5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #e6ecf2; color: var(--blu); font-size: 0.72rem; line-height: 20px; text-align: center; }
+        .time-slot-btn.has-orders .time-slot-count { background: var(--ver); color: white; }
+        .time-slot-btn.active .time-slot-count { background: var(--giallo); color: var(--blu); }
+
         .comanda-paper { background: #FFF9E5; border: 2px solid var(--blu); border-radius: 10px; overflow: hidden; width: 100%; display: table; border-collapse: collapse; }
         .row-piz { display: table-row; border-bottom: 1px solid #F0E6BC; }
         .cell-piz { display: table-cell; vertical-align: middle; padding: 5px; min-height: 50px; }
@@ -157,15 +175,24 @@
             </div>
             <input type="text" id="o-indirizzo" class="input-big" placeholder="📍 INDIRIZZO" oninput="updateRiepilogo()">
             <input type="text" id="o-nota-cons" class="input-big note-field" placeholder="📝 NOTA CONSEGNA (ES. CITOFONO/PIANO)" oninput="updateRiepilogo()">
-            <button id="btn-maps" style="width:100%; padding:15px; background:#4285F4; color:white; border:none; border-radius:10px; margin-bottom:12px;" onclick="verifyMaps()">📍 VERIFICA POSIZIONE</button>
-            <div style="display:grid; grid-template-columns: repeat(5,1fr); gap:5px; margin-bottom:12px;">
-                <button class="nav-btn" style="background:white; border:2px solid var(--blu);" id="cost1.50" onclick="setCost(1.50)">1.50€</button>
-                <button class="nav-btn" style="background:white; border:2px solid var(--blu);" id="cost2" onclick="setCost(2)">2€</button>
-                <button class="nav-btn" style="background:white; border:2px solid var(--blu);" id="cost3" onclick="setCost(3)">3€</button>
-                <button class="nav-btn" style="background:white; border:2px solid var(--blu);" id="cost4" onclick="setCost(4)">4€</button>
-                <button class="nav-btn" style="background:white; border:2px solid var(--blu);" id="cost5" onclick="setCost(5)">5€</button>
+            <button id="btn-maps" style="width:100%; padding:15px; background:#4285F4; color:white; border:none; border-radius:10px; margin-bottom:14px;" onclick="verifyMaps()">📍 VERIFICA POSIZIONE</button>
+
+            <span class="section-label">🛵 COSTO CONSEGNA</span>
+            <div class="cost-grid">
+                <button type="button" class="cost-btn" id="cost1_5" data-cost="1.5" onclick="setCost(1.5)">1,50€</button>
+                <button type="button" class="cost-btn" id="cost2" data-cost="2" onclick="setCost(2)">2€</button>
+                <button type="button" class="cost-btn" id="cost2_5" data-cost="2.5" onclick="setCost(2.5)">2,50€</button>
+                <button type="button" class="cost-btn" id="cost3" data-cost="3" onclick="setCost(3)">3€</button>
+                <button type="button" class="cost-btn" id="cost4" data-cost="4" onclick="setCost(4)">4€</button>
+                <button type="button" class="cost-btn" id="cost5" data-cost="5" onclick="setCost(5)">5€</button>
+                <button type="button" class="cost-btn" id="costCustomBtn" onclick="toggleCustomCost()">ALTRO<span style="font-size:0.7rem;">0€ / LIBERO</span></button>
             </div>
-            <select id="o-orario" class="input-big" onchange="updateRiepilogo()"><option value="">🕒 ORARIO CONSEGNA</option></select>
+            <div id="cost-custom-wrap" class="cost-custom-wrap">
+                <input type="number" step="0.5" min="0" id="o-cost-custom" class="cost-custom-input" placeholder="INSERISCI IMPORTO (ES. 0 O 6.50)" oninput="onCustomCostInput()">
+            </div>
+
+            <span class="section-label">🕒 ORARIO CONSEGNA (18:30 – 22:00)</span>
+            <div id="orari-btn-grid" class="orari-grid"></div>
         </div>
 
         <div id="tab2" class="tab-content">
@@ -258,7 +285,8 @@
     const ordiniRef = db.ref('ordini');
     const contatoreRef = db.ref('contatore');
 
-    let sCost = 0, sPay = "", currentOrderNum = 1;
+    let sCost = 0, sCostSelected = false, sCustomCostActive = false, selectedOra = "";
+    let sPay = "", currentOrderNum = 1;
     let ordiniSalvati = [], editKey = null, editStatoPrecedente = null;
     let riders = {}, clienti = {}, listino = {};
     let selezionatiStampa = new Set();
@@ -266,6 +294,13 @@
     const clientiRef = db.ref('clienti');
     const coloriTipo = {'0':'#E8600A','1':'#FF4444','2':'#007AFF','3':'#8B6914','4':'#CC5500'};
     const classiTipo = {'0':'','1':'tipo-polleria','2':'tipo-bibite','3':'tipo-banco','4':'tipo-coscia'};
+    const ORARI_SLOTS = [
+        "18:30", "18:45",
+        "19:00", "19:15", "19:30", "19:45",
+        "20:00", "20:15", "20:30", "20:45",
+        "21:00", "21:15", "21:30", "21:45",
+        "22:00"
+    ];
 
     window.addEventListener('load', () => initApp());
 
@@ -276,6 +311,7 @@
         let btnId = n===4?'btn-t4':n===5?'btn-t5':n===6?'btn-t6':n===8?'btn-t8':'btn-t'+n;
         document.getElementById(btnId).classList.add('active');
         updateRiepilogo();
+        if(n===1) renderOrariButtons();
         if(n===5) renderConsegne();
         if(n===6) renderOrari();
         if(n===8) renderConsegnati();
@@ -295,22 +331,99 @@
             row.style.position = 'relative';
             root.appendChild(row);
         }
-        updateTimeSelect();
+        renderOrariButtons();
         db.ref('listino').on('value', snap => { listino = snap.val() || {}; });
         ordiniRef.on('value', (snapshot) => {
             ordiniSalvati = [];
             snapshot.forEach((child) => { let o = child.val(); o._key = child.key; ordiniSalvati.push(o); });
             ordiniSalvati.sort((a,b) => a.ora.localeCompare(b.ora));
+            renderOrariButtons();
             if(document.getElementById('tab5').classList.contains('show')) renderConsegne();
             if(document.getElementById('tab8').classList.contains('show')) renderConsegnati();
             document.getElementById('fb-status').textContent = '🟢 sync';
         });
-        contatoreRef.on('value', (snapshot) => { if(snapshot.val() !== null) currentOrderNum = snapshot.val() + 1; });
+        contatoreRef.on('value', (snapshot) => {
+            if(snapshot.val() !== null) currentOrderNum = snapshot.val() + 1;
+            updateRiepilogo();
+        });
         db.ref('riders').on('value', snap => { riders = snap.val() || {}; });
         clientiRef.on('value', snap => { clienti = snap.val() || {}; });
         db.ref('.info/connected').on('value', (snap) => {
             document.getElementById('fb-status').textContent = snap.val() ? '🟢 sync' : '🔴 offline';
         });
+    }
+
+    // ── TASTI ORARIO 18:30 – 22:00 CON CONTATORE ──
+    function renderOrariButtons() {
+        const grid = document.getElementById('orari-btn-grid');
+        if(!grid) return;
+
+        const counts = {};
+        ORARI_SLOTS.forEach(ora => counts[ora] = 0);
+        ordiniSalvati.forEach(o => {
+            if(!o.ora || (o.stato === 'modifica')) return;
+            if(Object.prototype.hasOwnProperty.call(counts, o.ora)) {
+                counts[o.ora]++;
+            }
+        });
+
+        grid.innerHTML = ORARI_SLOTS.map(ora => {
+            const count = counts[ora] || 0;
+            const isActive = selectedOra === ora;
+            const hasOrders = count > 0;
+            return `<button type="button" class="time-slot-btn ${isActive ? 'active' : ''} ${hasOrders ? 'has-orders' : ''}" onclick="selectOraSlot('${ora}')">
+                <span>${ora}</span>
+                <span class="time-slot-count">${count}</span>
+            </button>`;
+        }).join('');
+    }
+
+    function selectOraSlot(ora) {
+        selectedOra = (selectedOra === ora) ? "" : ora;
+        renderOrariButtons();
+        updateRiepilogo();
+    }
+
+    // ── COSTI CONSEGNA (INCLUSO 1,50€, 2,50€ E PERSONALIZZATO / 0€) ──
+    function setCost(v) {
+        sCustomCostActive = false;
+        sCost = Number(v);
+        sCostSelected = true;
+        document.getElementById('cost-custom-wrap').classList.remove('open');
+        document.querySelectorAll('.cost-btn[data-cost]').forEach(btn => {
+            btn.classList.toggle('active', Number(btn.dataset.cost) === sCost);
+        });
+        document.getElementById('costCustomBtn').classList.remove('active');
+        updateRiepilogo();
+    }
+
+    function toggleCustomCost() {
+        sCustomCostActive = true;
+        document.querySelectorAll('.cost-btn[data-cost]').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('costCustomBtn').classList.add('active');
+        const wrap = document.getElementById('cost-custom-wrap');
+        wrap.classList.add('open');
+        const input = document.getElementById('o-cost-custom');
+        input.focus();
+        onCustomCostInput();
+    }
+
+    function onCustomCostInput() {
+        const raw = document.getElementById('o-cost-custom').value;
+        if(raw.trim() === "") {
+            sCostSelected = false;
+            sCost = 0;
+        } else {
+            const parsed = parseFloat(raw.replace(',', '.'));
+            if(!isNaN(parsed) && parsed >= 0) {
+                sCost = parsed;
+                sCostSelected = true;
+            } else {
+                sCostSelected = false;
+                sCost = 0;
+            }
+        }
+        updateRiepilogo();
     }
 
     function cicloTipo(i) {
@@ -327,13 +440,9 @@
         dot.style.background = coloriTipo[tipo] || '#ccc';
     }
 
-    // ── CALCOLO PREZZO AUTOMATICO ──────────────────────────────────
     function parseQtaFrazione(q) {
-        // Gestisce: 1/2, 1, 1 1/2, 2, 2 1/2, 1.5, 1,5 ecc.
         let s = (q||'').toString().trim().replace(',','.');
-        // Rimuove "kg" se presente
         s = s.replace(/kg/i,'').trim();
-        // Formato "1 1/2"
         if(s.indexOf(' ') !== -1) {
             let parts = s.split(' ');
             let intera = parseFloat(parts[0]) || 0;
@@ -343,7 +452,6 @@
                 return intera + parseFloat(fp[0])/parseFloat(fp[1]);
             }
         }
-        // Formato "1/2"
         if(s.indexOf('/') !== -1) {
             let p = s.split('/');
             return parseFloat(p[0])/parseFloat(p[1]);
@@ -355,40 +463,31 @@
         let tipo = document.getElementById(`bt-${i}`).getAttribute('data-tipo');
         let qRaw = (document.getElementById(`q-${i}`).value || '').trim();
         let gusto = (document.getElementById(`g-${i}`).value || '').trim().toUpperCase();
-        if(!gusto) return; // se nome vuoto non calcolare
+        if(!gusto) return;
 
-        // POLLO (tipo 1)
         if(tipo === '1') {
             let q = parseQtaFrazione(qRaw);
             if(q > 0) document.getElementById(`p-${i}`).value = (q * 15).toFixed(2);
             return;
         }
-
-        // COSCIA (tipo 4)
         if(tipo === '4') {
             let q = parseFloat(qRaw.replace(',','.')) || 0;
             if(q > 0) document.getElementById(`p-${i}`).value = (q * 4.5).toFixed(2);
             return;
         }
-
-        // ROSTICCERIA/BANCO (tipo 3) — se contiene "kg" calcola a peso
         if(tipo === '3') {
             let qLow = qRaw.toLowerCase();
             if(qLow.indexOf('kg') !== -1) {
-                // estrai numero prima di "kg"
                 let num = parseFloat(qRaw.replace(/kg/i,'').trim().replace(',','.')) || 0;
                 if(num > 0) document.getElementById(`p-${i}`).value = (num * 10).toFixed(2);
             } else if(qLow.indexOf('pz') !== -1 || /[a-z]/i.test(qRaw)) {
-                // contiene lettere diversi da kg -> lascia vuoto
                 document.getElementById(`p-${i}`).value = '';
             } else {
-                // numero puro -> prezzo diretto
                 let num = parseFloat(qRaw.replace(',','.')) || 0;
                 if(num > 0) document.getElementById(`p-${i}`).value = num.toFixed(2);
             }
             return;
         }
-        // PIZZA (tipo 0) e BIBITE (tipo 2) -> prezzo manuale, non toccare
     }
 
     function onGustoInput(i) {
@@ -418,14 +517,6 @@
         updateRiepilogo();
     }
 
-    function updateTimeSelect() {
-        let sel = document.getElementById('o-orario'); sel.innerHTML = '<option value="">🕒 ORARIO CONSEGNA</option>';
-        for(let t = 1080; t <= 1350; t += 15) {
-            let hh = Math.floor(t/60), mm = t%60, timeStr = `${hh}:${mm===0?'00':mm}`;
-            let opt = document.createElement('option'); opt.value = timeStr; opt.innerText = timeStr; sel.appendChild(opt);
-        }
-    }
-
     function autoExpand(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; updateRiepilogo(); }
     function goGusto(e, i) {
         if(e.key===' ') { e.preventDefault(); document.getElementById(`g-${i}`).focus(); }
@@ -441,7 +532,6 @@
     }
 
     function toggleGF(i) { document.getElementById(`row-${i}`).classList.toggle('row-is-gf', document.getElementById(`f-${i}`).checked); updateRiepilogo(); }
-    function setCost(v) { sCost=v; document.querySelectorAll('[id^="cost"]').forEach(b=>b.style.background='white'); if(v>0) document.getElementById('cost'+v).style.background='var(--ora)'; updateRiepilogo(); }
     function setPay(t) { sPay=t; document.querySelectorAll('[id^="p-"]').forEach(b=>b.style.background='#D0DCE8'); if(t){let k=t==='PAGATO'?'pag':t==='CONTANTI'?'cont':'pos';document.getElementById('p-'+k).style.background='var(--ora)';} document.getElementById('resto-box').style.display=(t==='CONTANTI')?'block':'none'; updateRiepilogo(); }
     function skipTel() { document.getElementById('o-tel').value="INTERNO"; updateRiepilogo(); }
 
@@ -464,7 +554,7 @@
         document.getElementById('btn-invia').innerText=(editKey!==null)?`AGGIORNA ORDINE ${nOrd}`:'INVIA ORDINE';
         let cog=document.getElementById('o-cognome').value.toUpperCase();
         let ind=document.getElementById('o-indirizzo').value.toUpperCase();
-        let ora=document.getElementById('o-orario').value;
+        let ora=selectedOra;
         let lHtml=items.map(item=>{
             let colorClass=item.isGf?'gf-text':(item.tipo==='1'?'tipo-polleria':(item.tipo==='2'?'tipo-bibite':(item.tipo==='3'?'tipo-banco':(item.tipo==='4'?'tipo-coscia':''))));
             return `<div class="pizza-item ${colorClass}"><div class="pizza-qty">${item.q}</div><div class="pizza-desc">${item.isGf?'[GF] ':''}${item.g}</div><div class="pizza-price">${item.v.toFixed(2)}€</div></div>`;
@@ -473,9 +563,9 @@
             <div class="rip-row-top"><span>🏷️ ${nOrd}</span> <span>🕒 ${ora||'--:--'}</span></div>
             <div class="rip-row-client">👤 <b>${cog||'---'}</b><br>📍 <b>${ind||'---'}</b></div>
             <div style="margin-top:10px;border-top:2px solid #333;padding-top:10px;">${lHtml}</div>
-            <div class="rip-delivery-row"><span style="width:80px;text-align:right;font-size:1.2rem;">🛵 <b>${sCost.toFixed(2)}€</b></span></div>
+            <div class="rip-delivery-row"><span style="width:90px;text-align:right;font-size:1.2rem;">🛵 <b>${sCost.toFixed(2)}€</b></span></div>
             <div style="margin-top:15px;border-top:1px solid #eee;padding-top:10px;"><div style="text-align:right;color:var(--ora);font-size:1.6rem;"><b>TOTALE: ${tot.toFixed(2)}€</b></div></div>`;
-        let ok=cog&&ind&&ora&&sCost>0&&pt>0&&sPay;
+        let ok=Boolean(cog&&ind&&ora&&sCostSelected&&pt>0&&sPay);
         document.getElementById('btn-invia').style.background=ok?'var(--ver)':'#ccc';
         document.getElementById('btn-invia').disabled=!ok;
         document.getElementById('btn-invia-stampa').style.background=ok?'var(--ora)':'#ccc';
@@ -493,9 +583,10 @@
             if(v>0||g.trim()!=="") rawItems.push({q,g:g.toUpperCase(),v,isGf,tipo});
         }
         let items=rawItems.sort((a,b)=>a.tipo-b.tipo);
+        let numOrdine=(editKey!==null)?ordiniSalvati.find(o=>o._key===editKey)?.num||('#'+currentOrderNum.toString().padStart(2,'0')):'#'+currentOrderNum.toString().padStart(2,'0');
         let ordine={
-            num:(editKey!==null)?ordiniSalvati.find(o=>o._key===editKey)?.num||('#'+currentOrderNum.toString().padStart(2,'0')):'#'+currentOrderNum.toString().padStart(2,'0'),
-            ora:document.getElementById('o-orario').value,
+            num:numOrdine,
+            ora:selectedOra,
             cog:document.getElementById('o-cognome').value.toUpperCase(),
             ind:document.getElementById('o-indirizzo').value.toUpperCase(),
             tel:document.getElementById('o-tel').value.toUpperCase(),
@@ -515,22 +606,17 @@
             salvaCliente(ordine.cog,ordine.tel,ordine.ind,ordine.nota);
         }
         resetForm(); showTab(5);
-    }
-
-    function annullaModifica() {
-        if(editKey!==null) {
-            // Ripristina stato precedente
-            ordiniRef.child(editKey).update({stato: editStatoPrecedente||'attesa'});
-            editKey=null; editStatoPrecedente=null;
-        }
-        resetForm(); showTab(5);
+        return numOrdine;
     }
 
     function resetForm() {
         document.getElementById('o-cognome').value=""; document.getElementById('o-tel').value=""; document.getElementById('o-indirizzo').value="";
-        document.getElementById('o-nota-cons').value=""; document.getElementById('o-nota-rip').value=""; document.getElementById('o-orario').value=""; document.getElementById('o-resto').value="";
-        sPay=""; sCost=0;
-        document.querySelectorAll('[id^="cost"]').forEach(b=>b.style.background='white');
+        document.getElementById('o-nota-cons').value=""; document.getElementById('o-nota-rip').value=""; document.getElementById('o-resto').value="";
+        document.getElementById('o-cost-custom').value="";
+        document.getElementById('cost-custom-wrap').classList.remove('open');
+        selectedOra="";
+        sPay=""; sCost=0; sCostSelected=false; sCustomCostActive=false;
+        document.querySelectorAll('.cost-btn').forEach(b=>b.classList.remove('active'));
         document.querySelectorAll('[id^="p-"]').forEach(b=>b.style.background='#D0DCE8');
         for(let i=0;i<25;i++){
             document.getElementById(`q-${i}`).value=""; document.getElementById(`g-${i}`).value=""; document.getElementById(`g-${i}`).style.height="auto";
@@ -538,7 +624,7 @@
             document.getElementById(`bt-${i}`).setAttribute('data-tipo','0'); document.getElementById(`bt-${i}`).style.background='#ccc';
             document.getElementById(`row-${i}`).classList.remove('row-is-gf','tipo-polleria','tipo-bibite','tipo-banco','tipo-coscia');
         }
-        updateTimeSelect(); updateRiepilogo();
+        renderOrariButtons(); updateRiepilogo();
         document.getElementById('btn-maps').style.background='#4285F4';
         document.getElementById('btn-maps').innerText='📍 VERIFICA POSIZIONE';
     }
@@ -548,17 +634,27 @@
         if(!o) return;
         editKey=key;
         editStatoPrecedente=o.stato||'attesa';
-        // Segna l'ordine come "in modifica" su Firebase
         ordiniRef.child(key).update({stato:'modifica'});
         resetForm();
         document.getElementById('o-cognome').value=o.cog; document.getElementById('o-tel').value=o.tel; document.getElementById('o-indirizzo').value=o.ind;
         document.getElementById('o-nota-cons').value=o.nota; document.getElementById('o-nota-rip').value=o.notaRip;
-        updateTimeSelect();
-        let selOra=document.getElementById('o-orario');
-        let hasTime=Array.from(selOra.options).some(opt=>opt.value===o.ora);
-        if(!hasTime){let opt=document.createElement('option');opt.value=o.ora;opt.innerText=o.ora;selOra.appendChild(opt);}
-        selOra.value=o.ora; document.getElementById('o-resto').value=o.resto;
-        setCost(o.costoCons); setPay(o.pay);
+        selectedOra = o.ora || "";
+        document.getElementById('o-resto').value=o.resto;
+
+        const presetCosts = [1.5, 2, 2.5, 3, 4, 5];
+        const costNum = Number(o.costoCons || 0);
+        if(presetCosts.includes(costNum)) {
+            setCost(costNum);
+        } else {
+            sCustomCostActive = true;
+            sCost = costNum;
+            sCostSelected = true;
+            document.getElementById('costCustomBtn').classList.add('active');
+            document.getElementById('cost-custom-wrap').classList.add('open');
+            document.getElementById('o-cost-custom').value = costNum;
+        }
+
+        setPay(o.pay);
         o.prodotti.forEach((prod,i)=>{
             if(i<25){
                 document.getElementById(`q-${i}`).value=prod.q; document.getElementById(`g-${i}`).value=prod.g;
@@ -568,6 +664,7 @@
                 gInput.style.height='auto'; gInput.style.height=(gInput.scrollHeight>0?gInput.scrollHeight:50)+'px';
             }
         });
+        renderOrariButtons();
         showTab(1);
     }
 
@@ -598,15 +695,13 @@
     }
 
     function inviaEStampa() {
-        inviaOrdine();
-        // Dopo un attimo cerca l'ultimo ordine inserito e stampalo
+        const numSalvato = inviaOrdine();
         setTimeout(function(){
-            // Trova l'ordine appena inserito (l'ultimo per orario/num)
-            if(ordiniSalvati.length === 0) return;
-            var ultimo = ordiniSalvati[ordiniSalvati.length-1];
-            // Cerca per numero ordine corrente
+            const trovato = ordiniSalvati.find(o => o.num === numSalvato) || ordiniSalvati[ordiniSalvati.length - 1];
+            if(!trovato) return;
             selezionatiStampa.clear();
-            selezionatiStampa.add(ultimo._key);
+            selezionatiStampa.add(trovato._key);
+            aggiornaBarra();
             apriSceltaCopie();
         }, 800);
     }
@@ -632,7 +727,6 @@
         chiudiCopieOverlay();
         if(selezionatiStampa.size === 0) return;
         let ordiniDaStampare = ordiniSalvati.filter(o => selezionatiStampa.has(o._key));
-        // Costruisce array con n copie per ogni ordine
         let coda = [];
         for(let i=0; i<ordiniDaStampare.length; i++){
             for(let c=0; c<n; c++) coda.push(ordiniDaStampare[i]);
@@ -640,7 +734,6 @@
         let idx = 0;
         function stampaProssimo() {
             if(idx >= coda.length){
-                // Segna tutti come stampati
                 ordiniDaStampare.forEach(o => ordiniRef.child(o._key).update({stampato: true}));
                 selezionatiStampa.clear(); aggiornaBarra(); renderConsegne();
                 return;
@@ -656,80 +749,30 @@
         stampaProssimo();
     }
 
-    function stampaSelezionati() { apriSceltaCopie(); }
-
     function annullaStampa() { selezionatiStampa.clear(); aggiornaBarra(); renderConsegne(); }
 
-    function stampaSelezionati() {
-        if(selezionatiStampa.size===0) return;
-        let ordiniDaStampare=ordiniSalvati.filter(o=>selezionatiStampa.has(o._key));
-        let idx=0;
-        function stampaProssimo() {
-            if(idx>=ordiniDaStampare.length){selezionatiStampa.clear();aggiornaBarra();renderConsegne();return;}
-            let o=ordiniDaStampare[idx++];
-            try {
-                let esc=generaScontrinoESC(o);
-                let b64=btoa(esc);
-                // Segna come stampato su Firebase
-                ordiniRef.child(o._key).update({stampato: true});
-                window.location.href='rawbt:base64,'+b64;
-                setTimeout(stampaProssimo,1500);
-            } catch(e){console.error(e);stampaProssimo();}
-        }
-        stampaProssimo();
-    }
-
     function generaScontrinoESC(o) {
-        // Comandi ESC/POS
         var ESC='\x1B', GS='\x1D';
-        var INIT=ESC+'@';                    // inizializza
-        var BOLD_ON=ESC+'E\x01';             // grassetto on
-        var BOLD_OFF=ESC+'E\x00';            // grassetto off
-        var SIZE_BIG=GS+'!\x11';             // doppia altezza+larghezza
-        var SIZE_MED=GS+'!\x01';             // doppia altezza
-        var SIZE_NORM=GS+'!\x00';            // normale
-        var ALIGN_C=ESC+'a\x01';             // centro
-        var ALIGN_L=ESC+'a\x00';             // sinistra
-        var ALIGN_R=ESC+'a\x02';             // destra
+        var INIT=ESC+'@';
+        var BOLD_ON=ESC+'E\x01';
+        var BOLD_OFF=ESC+'E\x00';
+        var SIZE_BIG=GS+'!\x11';
+        var SIZE_MED=GS+'!\x01';
+        var SIZE_NORM=GS+'!\x00';
+        var ALIGN_C=ESC+'a\x01';
+        var ALIGN_L=ESC+'a\x00';
+        var ALIGN_R=ESC+'a\x02';
         var LF='\n';
-        var FEED=ESC+'d\x04';               // avanza 4 righe
-        var CUT=GS+'V\x41\x00';             // taglia
+        var FEED=ESC+'d\x04';
+        var CUT=GS+'V\x41\x00';
 
-        var W=32; // caratteri per riga a dimensione normale
-        var W_NORM=48; // caratteri per riga a SIZE_NORM
+        var W=32;
+        var W_NORM=48;
 
         function dashedLine() { return '- '.repeat(W/2)+LF; }
 
-        function rigaProdotto(nome, prezzo) {
-            // Larghezza disponibile per nome lasciando spazio al prezzo
-            var prezzoStr=prezzo;
-            var maxNome=W_NORM-prezzoStr.length-2;
-            var out='';
-            if(nome.length<=maxNome) {
-                // tutto su una riga
-                var spaces=W_NORM-nome.length-prezzoStr.length;
-                var sp='';
-                for(var s=0;s<spaces;s++) sp+=' ';
-                out+=nome+sp+prezzoStr+LF;
-            } else {
-                // va a capo
-                var prima=nome.substring(0,maxNome);
-                var resto='  '+nome.substring(maxNome);
-                var spaces=W_NORM-prima.length-prezzoStr.length;
-                var sp='';
-                for(var s=0;s<spaces;s++) sp+=' ';
-                out+=prima+sp+prezzoStr+LF;
-                // righe extra con rientro
-                while(resto.length>0) {
-                    out+='  '+resto.substring(0,W_NORM-2).trim()+LF;
-                    resto=resto.length>W_NORM-2?'  '+resto.substring(W_NORM-2):'';
-                }
-            }
-            return out;
-        }
-
         function rigaDestra(label, val) {
-            var spaces=W_NORM-label.length-val.length;
+            var spaces=Math.max(1, W_NORM-label.length-val.length);
             var sp='';
             for(var s=0;s<spaces;s++) sp+=' ';
             return label+sp+val+LF;
@@ -737,43 +780,30 @@
 
         var r='';
         r+=INIT;
-
-        // SAVERIO DELIVERY - centrato piccolo
         r+=ALIGN_C+SIZE_NORM+BOLD_ON+'SAVERIO DELIVERY'+BOLD_OFF+LF;
         r+=dashedLine();
-
-        // Numero ordine + orario - grande
         r+=ALIGN_L+SIZE_BIG+BOLD_ON+(o.num||'#01')+'    '+(o.ora||'')+BOLD_OFF+SIZE_NORM+LF;
-
-        // Cognome - grassetto grande
         r+=SIZE_MED+BOLD_ON+(o.cog||'')+BOLD_OFF+SIZE_NORM+LF;
-
-        // Indirizzo, tel, nota - normale
         r+=(o.ind||'')+LF;
-        r+'TEL: '+(o.tel||'')+LF;
+        r+='TEL: '+(o.tel||'')+LF;
         if(o.nota) r+='NOTA: '+o.nota+LF;
-
         r+=dashedLine();
 
-        // Prodotti
         var prods=o.prodotti||[];
         for(var i=0;i<prods.length;i++){
             var p=prods[i];
             var qta=p.q+'  ';
             var nome=(p.isGf?'[GF] ':'')+p.g.toUpperCase();
-            var prezzo=p.v.toFixed(2)+' EUR';
-            // A SIZE_BIG entrano 24 caratteri per riga
-            // La quantità occupa i primi caratteri, il nome il resto
-            var qtaLen=qta.length; // spazio riservato alla quantità
-            var maxNome=24-qtaLen; // caratteri disponibili per il nome sulla prima riga
-            var rientro=''; for(var s=0;s<qtaLen;s++) rientro+=' '; // rientro = spazio quantità
-            // Spezza il nome in parole e costruisce righe senza tagliare parole
+            var prezzo=Number(p.v||0).toFixed(2)+' EUR';
+            var qtaLen=qta.length;
+            var maxNome=Math.max(4, 24-qtaLen);
+            var rientro=''; for(var s=0;s<qtaLen;s++) rientro+=' ';
             var parole=nome.split(' ');
             var righe=[];
             var rigaCorrente='';
             for(var w=0;w<parole.length;w++){
                 var parola=parole[w];
-                var maxRiga=righe.length===0?maxNome:24-qtaLen;
+                var maxRiga=righe.length===0?maxNome:Math.max(4, 24-qtaLen);
                 if(rigaCorrente.length===0){
                     rigaCorrente=parola;
                 } else if(rigaCorrente.length+1+parola.length<=maxRiga){
@@ -784,48 +814,34 @@
                 }
             }
             if(rigaCorrente.length>0) righe.push(rigaCorrente);
-            // Stampa righe
             r+=SIZE_BIG+BOLD_ON;
             for(var ri=0;ri<righe.length;ri++){
                 if(ri===0) r+=qta+righe[ri]+LF;
                 else r+=rientro+righe[ri]+LF;
             }
             r+=BOLD_OFF+SIZE_NORM;
-            // Prezzo normale a destra
             r+=ALIGN_R+prezzo+LF+ALIGN_L;
         }
 
         r+=dashedLine();
-
-        // Consegna
-        r+=rigaDestra('CONSEGNA', o.costoCons.toFixed(2)+' EUR');
-
-        // Totale
+        r+=rigaDestra('CONSEGNA', Number(o.costoCons||0).toFixed(2)+' EUR');
         var totStr=(o.tot||'').replace(' €','').replace('€','').trim()+' EUR';
         r+=SIZE_MED+BOLD_ON+rigaDestra('TOT.', totStr)+BOLD_OFF+SIZE_NORM;
-
-        // Pagamento
         var payStr=o.pay+(o.pay==='CONTANTI'&&o.resto?' ('+o.resto+')':'');
         r+=LF+ALIGN_R+SIZE_MED+BOLD_ON+payStr+BOLD_OFF+SIZE_NORM+LF;
 
-        // QR CODE — link per rider
         var qrUrl='https://saveriopizzaepollo.github.io/Saverio-Deliveryx/app-rider.html?ordine='+o._key;
         r+=LF+ALIGN_C;
-        // Imposta dimensione modulo QR (3 = medio)
         var qrSize=3;
-        r+=GS+'(k\x04\x00\x31\x41\x32\x00'; // QR model 2
-        r+=GS+'(k\x03\x00\x31\x43'+String.fromCharCode(qrSize); // dimensione modulo
-        r+=GS+'(k\x03\x00\x31\x45\x30'; // error correction L
-        // Store data
+        r+=GS+'(k\x04\x00\x31\x41\x32\x00';
+        r+=GS+'(k\x03\x00\x31\x43'+String.fromCharCode(qrSize);
+        r+=GS+'(k\x03\x00\x31\x45\x30';
         var qrData=qrUrl;
         var qrLen=qrData.length+3;
         var qrLenL=qrLen%256, qrLenH=Math.floor(qrLen/256);
         r+=GS+'(k'+String.fromCharCode(qrLenL)+String.fromCharCode(qrLenH)+'\x31\x50\x30'+qrData;
-        // Print QR
         r+=GS+'(k\x03\x00\x31\x51\x30';
         r+=LF+ALIGN_L;
-
-        // Feed e taglio
         r+=FEED+CUT;
 
         return r;
@@ -871,10 +887,10 @@
                     <div class="card-list-text">
                         ${o.prodotti.map(p=>{
                             let cClass=p.isGf?'var(--ver)':(p.tipo==='1'?'var(--rosso)':(p.tipo==='2'?'var(--bibite)':(p.tipo==='3'?'#8B6914':(p.tipo==='4'?'#CC5500':'inherit'))));
-                            return `<div class="card-prod-row" style="color:${cClass}"><span class="card-prod-desc">${p.isGf?'[GF] ':''}${p.q} ${p.g}</span><span class="card-prod-val">${p.v.toFixed(2)}€</span></div>`;
+                            return `<div class="card-prod-row" style="color:${cClass}"><span class="card-prod-desc">${p.isGf?'[GF] ':''}${p.q} ${p.g}</span><span class="card-prod-val">${Number(p.v||0).toFixed(2)}€</span></div>`;
                         }).join('')}
                         <div class="card-prod-row" style="margin-top:2px;border-top:1px dashed #ddd;padding-top:2px;">
-                            <span class="card-prod-desc">🛵 CONSEGNA</span><span class="card-prod-val">${o.costoCons.toFixed(2)}€</span>
+                            <span class="card-prod-desc">🛵 CONSEGNA</span><span class="card-prod-val">${Number(o.costoCons||0).toFixed(2)}€</span>
                         </div>
                     </div>
                 </div>
@@ -900,7 +916,7 @@
             let payColor=o.pay==='POS'?'var(--rosso)':o.pay==='PAGATO'?'var(--ver)':'var(--blu)';
             let prodHtml=o.prodotti.map(p=>{
                 let col=p.isGf?'var(--ver)':p.tipo==='1'?'var(--rosso)':p.tipo==='2'?'var(--bibite)':p.tipo==='3'?'#8B6914':p.tipo==='4'?'#CC5500':'inherit';
-                return `<div style="display:flex;justify-content:space-between;padding:2px 0;font-size:0.82rem;color:${col};"><span>${p.isGf?'[GF] ':''}${p.q} ${p.g}</span><span style="color:#666;margin-left:8px;">${p.v.toFixed(2)}€</span></div>`;
+                return `<div style="display:flex;justify-content:space-between;padding:2px 0;font-size:0.82rem;color:${col};"><span>${p.isGf?'[GF] ':''}${p.q} ${p.g}</span><span style="color:#666;margin-left:8px;">${Number(p.v||0).toFixed(2)}€</span></div>`;
             }).join('');
             return `<div class="card-compatta" onclick="this.classList.toggle('espansa')">
                 <div class="card-compatta-row">
@@ -924,7 +940,7 @@
                     </div>
                     <div style="background:#f9f9f9;border-radius:6px;padding:6px;">${prodHtml}
                         <div style="display:flex;justify-content:space-between;padding:2px 0;margin-top:2px;border-top:1px dashed #ddd;font-size:0.82rem;color:#888;">
-                            <span>🛵 CONSEGNA</span><span>${o.costoCons.toFixed(2)}€</span>
+                            <span>🛵 CONSEGNA</span><span>${Number(o.costoCons||0).toFixed(2)}€</span>
                         </div>
                     </div>
                     <div style="margin-top:8px;">
@@ -963,7 +979,7 @@
         let val=document.getElementById('o-cognome').value.trim().toUpperCase();
         let list=document.getElementById('autocomplete-list');
         if(val.length<2){list.style.display='none';return;}
-        let matches=Object.values(clienti).filter(c=>c.cog.startsWith(val));
+        let matches=Object.values(clienti).filter(c=>(c.cog||'').startsWith(val));
         if(matches.length===0){list.style.display='none';return;}
         list.innerHTML=matches.slice(0,5).map(c=>
             `<div class="autocomplete-item" onclick="selezionaCliente(${JSON.stringify(c).replace(/"/g,'&quot;')})">
