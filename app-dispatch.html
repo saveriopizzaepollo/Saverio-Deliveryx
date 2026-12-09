@@ -58,11 +58,12 @@
         .card-prod-row { display: flex; justify-content: space-between; padding: 2px 0; border-bottom: 1px solid rgba(0,0,0,0.04); font-size: 0.82rem; }
         .card-prod-desc { flex-grow: 1; text-transform: uppercase; }
         .card-prod-val { width: 55px; text-align: right; color: #666; flex-shrink: 0; }
-        .dispatch-actions { display: flex; gap: 6px; margin-top: 8px; }
+        .dispatch-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
         .btn-pronto { flex: 1; padding: 8px; background: #8B6914; color: white; border: none; border-radius: 8px; font-size: 0.82rem; font-family: 'Barlow', sans-serif; font-weight: 900; cursor: pointer; }
         .btn-pronto.attivo { background: var(--ver); }
         .btn-assegna { flex: 1; padding: 8px; background: var(--blu); color: white; border: none; border-radius: 8px; font-size: 0.82rem; font-family: 'Barlow', sans-serif; font-weight: 900; cursor: pointer; }
         .btn-assegna:disabled { background: #ccc; cursor: default; }
+        .btn-togli-rider { padding: 8px 10px; background: var(--rosso); color: white; border: none; border-radius: 8px; font-size: 0.82rem; font-family: 'Barlow', sans-serif; font-weight: 900; cursor: pointer; }
         .rider-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 300; display: none; align-items: flex-end; justify-content: center; }
         .rider-overlay.show { display: flex; }
         .rider-sheet { background: white; border-radius: 20px 20px 0 0; padding: 25px 20px; width: 100%; max-width: 500px; color: var(--blu); }
@@ -228,7 +229,7 @@
     const dispatchRef = db.ref('dispatch');
 
     const PIN_DEFAULT = '1234';
-    let cPin = '', ordiniSalvati = [], riders = {}, selezionati = new Set();
+    let cPin = '', ordiniSalvati = [], riders = {}, selezionati = new Set(), keyDaAssegnare = null;
     let loggedIn = sessionStorage.getItem('dispatchLogin') === 'true';
 
     function toggleSelezione(key, event) {
@@ -268,7 +269,7 @@
     ordiniRef.on('value', snap => {
         ordiniSalvati=[];
         snap.forEach(child=>{ let o=child.val(); o._key=child.key; ordiniSalvati.push(o); });
-        ordiniSalvati.sort((a,b)=>a.ora.localeCompare(b.ora));
+        ordiniSalvati.sort((a,b)=>(a.ora||'').localeCompare(b.ora||''));
         if(loggedIn){
             if(document.getElementById('tab1').classList.contains('show')) renderOrdini();
             if(document.getElementById('tab2').classList.contains('show')) renderAssegnati();
@@ -352,11 +353,10 @@
             let payLabel=o.pay+(o.pay==='CONTANTI'&&o.resto?` (${o.resto})`:'');
             let prodHtml=o.prodotti.map(p=>{
                 let col=p.isGf?'var(--ver)':p.tipo==='1'?'var(--rosso)':p.tipo==='2'?'var(--bibite)':p.tipo==='3'?'#8B6914':'inherit';
-                return `<div class="card-prod-row" style="color:${col}"><span class="card-prod-desc">${p.isGf?'[GF] ':''}${p.q} ${p.g}</span><span class="card-prod-val">${p.v.toFixed(2)}€</span></div>`;
+                return `<div class="card-prod-row" style="color:${col}"><span class="card-prod-desc">${p.isGf?'[GF] ':''}${p.q} ${p.g}</span><span class="card-prod-val">${Number(p.v||0).toFixed(2)}€</span></div>`;
             }).join('');
             let notaHtml=o.nota?`<div style="font-size:0.8rem;color:var(--ora);margin-top:4px;">📝 ${o.nota}</div>`:'';
 
-            // Se in modifica, disabilita azioni
             let azioniHtml='';
             if(mostraAzioni&&!isModifica){
                 let btnPronto=stato==='attesa'
@@ -366,7 +366,9 @@
                 let btnAssegna=(stato==='pronto'||stato==='assegnato')
                     ?`<button class="btn-assegna" onclick="event.stopPropagation();apriAssegnazione('${o._key}')">${stato==='assegnato'?'🔄 RIASSEGNA':'🛵 ASSEGNA'}</button>`
                     :`<button class="btn-assegna" disabled>🛵 ASSEGNA</button>`;
-                azioniHtml=`<div class="dispatch-actions">${btnPronto}${btnAssegna}</div>`;
+                let btnTogliRider=(stato==='assegnato'||o.riderId)
+                    ?`<button class="btn-togli-rider" onclick="event.stopPropagation();restituisciOrdine('${o._key}')">✕ TOGLI RIDER</button>`:'';
+                azioniHtml=`<div class="dispatch-actions">${btnPronto}${btnAssegna}${btnTogliRider}</div>`;
             } else if(mostraAzioni&&isModifica){
                 azioniHtml=`<div class="dispatch-actions"><div style="flex:1;padding:8px;background:#F0E6FF;border-radius:8px;font-size:0.82rem;color:#9B59B6;text-align:center;">✏️ Admin sta modificando...</div></div>`;
             }
@@ -403,7 +405,7 @@
                     <div style="background:#f9f9f9;border-radius:6px;padding:6px;">
                         ${prodHtml}
                         <div class="card-prod-row" style="margin-top:2px;border-top:1px dashed #ddd;padding-top:2px;color:#888;">
-                            <span class="card-prod-desc">🛵 CONSEGNA</span><span class="card-prod-val">${o.costoCons.toFixed(2)}€</span>
+                            <span class="card-prod-desc">🛵 CONSEGNA</span><span class="card-prod-val">${Number(o.costoCons||0).toFixed(2)}€</span>
                         </div>
                     </div>
                     ${azioniHtml}
@@ -462,7 +464,16 @@
     }
 
     function annullaTimer(riderId){db.ref('riders').child(riderId).update({inRientro:false,tsRientro:null});}
-    function restituisciOrdine(key){let ref=ordiniRef.child(key);ref.update({stato:'pronto'});ref.child('riderId').remove();ref.child('tsAssegnato').remove();}
+
+    function restituisciOrdine(key){
+        let o = ordiniSalvati.find(ord => ord._key === key);
+        let nome = (o && o.riderId && riders[o.riderId]) ? riders[o.riderId].nome : 'il rider';
+        if(o && !confirm(`Togliere l'ordine ${o.num} a ${nome} e rimetterlo disponibile?`)) return;
+        let ref = ordiniRef.child(key);
+        ref.update({stato:'pronto'});
+        ref.child('riderId').remove();
+        ref.child('tsAssegnato').remove();
+    }
 
     function renderOrari(){
         const container=document.getElementById('orari-lista');
