@@ -73,7 +73,9 @@
         .badge-assegnato { background: #FEE5D4; color: var(--ora); }
         .badge-consegnato { background: #D4EDDA; color: var(--ver); }
         .badge-modifica { background: #F0E6FF; color: #9B59B6; }
-        .rider-assegnato-tag { font-size: 1rem; color: var(--ora); margin-bottom: 6px; }
+        .rider-assegnato-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+        .rider-assegnato-tag { font-size: 1rem; color: var(--ora); }
+        .btn-togli-rider { padding: 5px 10px; background: var(--rosso); color: white; border: none; border-radius: 8px; font-size: 0.78rem; cursor: pointer; }
         .card-header-main { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 10px; margin-bottom: 10px; }
         .card-num-big { font-size: 1.8rem; color: var(--blu); }
         .card-ora-big { font-size: 1.8rem; color: var(--ora); }
@@ -336,7 +338,7 @@
         ordiniRef.on('value', (snapshot) => {
             ordiniSalvati = [];
             snapshot.forEach((child) => { let o = child.val(); o._key = child.key; ordiniSalvati.push(o); });
-            ordiniSalvati.sort((a,b) => a.ora.localeCompare(b.ora));
+            ordiniSalvati.sort((a,b) => (a.ora||'').localeCompare(b.ora||''));
             renderOrariButtons();
             if(document.getElementById('tab5').classList.contains('show')) renderConsegne();
             if(document.getElementById('tab8').classList.contains('show')) renderConsegnati();
@@ -346,14 +348,16 @@
             if(snapshot.val() !== null) currentOrderNum = snapshot.val() + 1;
             updateRiepilogo();
         });
-        db.ref('riders').on('value', snap => { riders = snap.val() || {}; });
+        db.ref('riders').on('value', snap => {
+            riders = snap.val() || {};
+            if(document.getElementById('tab5').classList.contains('show')) renderConsegne();
+        });
         clientiRef.on('value', snap => { clienti = snap.val() || {}; });
         db.ref('.info/connected').on('value', (snap) => {
             document.getElementById('fb-status').textContent = snap.val() ? '🟢 sync' : '🔴 offline';
         });
     }
 
-    // ── TRASFORMAZIONE QUANTITÀ IN FRAZIONE (ES. 1.5 -> 1 1/2) ──
     function formattaQtaVisuale(q) {
         if(q === undefined || q === null) return "";
         const raw = String(q).trim();
@@ -372,7 +376,6 @@
         return raw.toUpperCase();
     }
 
-    // ── TASTI ORARIO 18:30 – 22:00 CON CONTATORE ──
     function renderOrariButtons() {
         const grid = document.getElementById('orari-btn-grid');
         if(!grid) return;
@@ -403,7 +406,6 @@
         updateRiepilogo();
     }
 
-    // ── COSTI CONSEGNA (INCLUSO 1,50€, 2,50€ E PERSONALIZZATO / 0€) ──
     function setCost(v) {
         sCustomCostActive = false;
         sCost = Number(v);
@@ -687,6 +689,17 @@
         if(o&&confirm(`Sei sicura di voler eliminare l'ordine ${o.num}?`)) ordiniRef.child(key).remove();
     }
 
+    function togliRiderOrdine(key) {
+        let o=ordiniSalvati.find(ord=>ord._key===key);
+        if(!o) return;
+        let nome = (o.riderId && riders[o.riderId]) ? riders[o.riderId].nome : 'il rider';
+        if(!confirm(`Togliere l'ordine ${o.num} a ${nome} e rimetterlo disponibile?`)) return;
+        let ref = ordiniRef.child(key);
+        ref.update({ stato: 'pronto' });
+        ref.child('riderId').remove();
+        ref.child('tsAssegnato').remove();
+    }
+
     function toggleCardList(element) { element.classList.toggle('expanded'); }
 
     function toggleSelezioneStampa(key, event) {
@@ -875,7 +888,14 @@
             let statoClass=stato==='pronto'?'stato-pronto':stato==='assegnato'?'stato-assegnato':stato==='consegnato'?'stato-consegnato':stato==='modifica'?'stato-modifica':'';
             let badgeClass=stato==='pronto'?'badge-pronto':stato==='assegnato'?'badge-assegnato':stato==='consegnato'?'badge-consegnato':stato==='modifica'?'badge-modifica':'badge-attesa';
             let badgeLabel=stato==='pronto'?'✅ PRONTO':stato==='assegnato'?'🛵 ASSEGNATO':stato==='consegnato'?'✔ CONSEGNATO':stato==='modifica'?'✏️ IN MODIFICA':'⏳ IN ATTESA';
-            let riderNome=o.riderId&&riders[o.riderId]?`<div class="rider-assegnato-tag">🛵 ${riders[o.riderId].nome}</div>`:'';
+            let hasRider = Boolean(o.riderId);
+            let nomeRider = (o.riderId && riders[o.riderId]) ? riders[o.riderId].nome : 'RIDER ASSEGNATO';
+            let riderRowHtml = hasRider
+                ? `<div class="rider-assegnato-row">
+                    <span class="rider-assegnato-tag">🛵 ${nomeRider}</span>
+                    <button type="button" class="btn-togli-rider" onclick="togliRiderOrdine('${o._key}')">✕ TOGLI RIDER</button>
+                   </div>`
+                : '';
             let btnMod=(stato==='consegnato'||stato==='modifica')
                 ?`<button class="act-btn-small btn-mod" style="opacity:0.3;cursor:default;">✏️</button>`
                 :`<button class="act-btn-small btn-mod" onclick="modificaOrdine('${o._key}')">✏️</button>`;
@@ -892,7 +912,7 @@
                 </div>
                 ${timbroHtml}
                 <span class="stato-badge ${badgeClass}">${badgeLabel}</span>
-                ${riderNome}
+                ${riderRowHtml}
                 <div class="card-body-main">
                     <b>👤 ${o.cog}</b><br>
                     <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.ind)}" class="card-link-ind" target="_blank">📍 ${o.ind}</a><br>
