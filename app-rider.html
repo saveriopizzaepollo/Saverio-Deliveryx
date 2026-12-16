@@ -52,6 +52,7 @@
         .pay-label-big { font-size: 1.3rem; font-weight: 900; }
         .tot-label-big { font-size: 1.8rem; color: var(--ora); }
         .btn-consegnato { width: 100%; padding: 14px; background: var(--ver); color: white; border: none; border-radius: 12px; font-size: 1.1rem; font-family: 'Barlow', sans-serif; font-weight: 900; cursor: pointer; margin-top: 10px; letter-spacing: 0.5px; }
+        .btn-consegnato.bloccato { background: #9aa7b4; cursor: not-allowed; }
         .btn-prendi-card { width: 100%; padding: 14px; background: var(--ver); color: white; border: none; border-radius: 12px; font-size: 1.15rem; font-family: 'Barlow', sans-serif; font-weight: 900; cursor: pointer; margin-top: 10px; letter-spacing: 0.5px; }
         .btn-prendi-card:disabled { background: #bbb; cursor: default; }
         .input-big { width: 100%; padding: 12px; border: 2px solid var(--bor); border-radius: 10px; font-size: 1.1rem; margin-bottom: 12px; outline: none; color: var(--blu); background: white; font-weight: 900; font-family: 'Barlow', sans-serif; text-align: center; letter-spacing: 6px; }
@@ -164,6 +165,7 @@
     const db = firebase.database();
     const ridersRef = db.ref('riders');
     const ordiniRef = db.ref('ordini');
+    const BLOCCO_CONSEGNATO_MS = 60000;
 
     let riders = {};
     let riderSelezionato = null;
@@ -172,6 +174,7 @@
     let sessionRiderId = localStorage.getItem('riderId') || null;
     let qrOrdineKey = null;
     let qrOrdine = null;
+    let localAssegnatoAt = {};
 
     var urlParams = new URLSearchParams(window.location.search);
     var ordineKeyQR = urlParams.get('ordine');
@@ -207,6 +210,12 @@
     db.ref('.info/connected').on('value', snap => {
         document.getElementById('fb-status').textContent = snap.val() ? '🟢 sync' : '🔴 offline';
     });
+
+    setInterval(function(){
+        if(riderSelezionato && document.getElementById('taba').classList.contains('show')) {
+            aggiornaStatoBottoniConsegnato();
+        }
+    }, 1000);
 
     ridersRef.once('value', snap => {
         if(!snap.val()) {
@@ -288,9 +297,36 @@
         return Boolean(o && o.riderId) || (o && (o.stato === 'assegnato' || o.stato === 'consegnato'));
     }
 
+    function getSecondiRimanentiBlocco(o) {
+        var now = Date.now();
+        var refTs = Number(o && o.tsAssegnato) || Number(localAssegnatoAt[o && o._key]) || 0;
+        if(!refTs) return 0;
+        var diff = BLOCCO_CONSEGNATO_MS - (now - refTs);
+        return diff > 0 ? Math.ceil(diff / 1000) : 0;
+    }
+
+    function aggiornaStatoBottoniConsegnato() {
+        var bottoni = document.querySelectorAll('.btn-consegnato[data-key]');
+        bottoni.forEach(function(btn){
+            var key = btn.getAttribute('data-key');
+            var ord = ordiniTutti.find(function(o){ return o._key === key; });
+            var sec = ord ? getSecondiRimanentiBlocco(ord) : 0;
+            if(sec > 0) {
+                btn.disabled = true;
+                btn.classList.add('bloccato');
+                btn.textContent = '🔒 ATTENDI ' + sec + 's';
+            } else {
+                btn.disabled = false;
+                btn.classList.remove('bloccato');
+                btn.textContent = '✅ CONSEGNATO';
+            }
+        });
+    }
+
     function assegnaOrdineARider(key, onSuccess, onAlreadyTaken) {
         if(!key || !riderSelezionato) return;
         var mioId = riderSelezionato.id;
+        var tsNow = Date.now();
         ordiniRef.child(key).transaction(function(current) {
             if(!current) return current;
             if(current.riderId || current.stato === 'assegnato' || current.stato === 'consegnato' || current.stato === 'modifica') {
@@ -298,7 +334,7 @@
             }
             current.stato = 'assegnato';
             current.riderId = mioId;
-            current.tsAssegnato = Date.now();
+            current.tsAssegnato = tsNow;
             return current;
         }, function(error, committed, snapshot) {
             if(error) {
@@ -310,6 +346,7 @@
                 if(typeof onAlreadyTaken === 'function') onAlreadyTaken(val);
                 return;
             }
+            localAssegnatoAt[key] = tsNow;
             if(typeof onSuccess === 'function') onSuccess();
         });
     }
@@ -385,7 +422,7 @@
         if(!key || !riderSelezionato) return;
         if(btnEl) btnEl.disabled = true;
         assegnaOrdineARider(key, function(){
-            showTab('a');
+            renderConsegne();
         }, function(){
             alert('Ordine già preso da un altro rider o non più disponibile.');
             renderConsegne();
@@ -423,6 +460,8 @@
         } else {
             banner.style.display = 'none';
         }
+
+        aggiornaStatoBottoniConsegnato();
     }
 
     function renderLista(containerId, lista, mode) {
@@ -443,9 +482,13 @@
             var notaHtml = o.nota ? `<div style="margin-top:5px;font-size:1rem;color:var(--ora);">📝 ${o.nota}</div>` : '';
             var azioneHtml = '';
             if(mode === 'assegnate') {
-                azioneHtml = `<button class="btn-consegnato" onclick="segnaConsegnato('${o._key}')">✅ CONSEGNATO</button>`;
+                var sec = getSecondiRimanentiBlocco(o);
+                var disAttr = sec > 0 ? 'disabled' : '';
+                var clsBloccato = sec > 0 ? ' bloccato' : '';
+                var lblBtn = sec > 0 ? ('🔒 ATTENDI ' + sec + 's') : '✅ CONSEGNATO';
+                azioneHtml = `<button type="button" class="btn-consegnato${clsBloccato}" data-key="${o._key}" ${disAttr} onclick="segnaConsegnato('${o._key}', this)">${lblBtn}</button>`;
             } else if(isPronti) {
-                azioneHtml = `<button class="btn-prendi-card" onclick="prendiDaPronti('${o._key}', this)">🛵 PRENDI ORDINE</button>`;
+                azioneHtml = `<button type="button" class="btn-prendi-card" onclick="prendiDaPronti('${o._key}', this)">🛵 PRENDI ORDINE</button>`;
             }
             var cardClass = isCompletate ? 'consegnata' : (isPronti ? 'pronta' : '');
             return `<div class="card-consegna ${cardClass}">
@@ -483,7 +526,11 @@
         ridersRef.child(riderSelezionato.id).update({ inRientro: false, tsRientro: null });
     }
 
-    function segnaConsegnato(key) {
+    function segnaConsegnato(key, btnEl) {
+        var ordine = ordiniTutti.find(function(o){ return o._key === key; });
+        if(ordine && getSecondiRimanentiBlocco(ordine) > 0) return;
+        if(btnEl) btnEl.disabled = true;
+        delete localAssegnatoAt[key];
         ordiniRef.child(key).update({ stato: 'consegnato', tsConsegnato: Date.now() });
         setTimeout(function(){
             if(!riderSelezionato) return;
