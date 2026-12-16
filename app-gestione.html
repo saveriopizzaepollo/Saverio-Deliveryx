@@ -107,8 +107,8 @@
     </div>
 
     <div id="tab5" class="tab-content">
-        <div class="sezione">
-            <h3>➕ AGGIUNGI PRODOTTO</h3>
+        <div class="sezione" id="box-form-listino">
+            <h3 id="titolo-form-listino">➕ AGGIUNGI PRODOTTO</h3>
             <input type="text" id="listino-nome" class="input-big" placeholder="NOME PRODOTTO (ES. POLLO)">
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
                 <select id="listino-tipo" style="padding:12px; border:2px solid var(--bor); border-radius:10px; font-size:1rem; font-family:'Barlow',sans-serif; font-weight:900; color:var(--blu); background:white; outline:none;">
@@ -128,7 +128,8 @@
                     <option value="qta">Prezzo dalla quantità scritta</option>
                 </select>
             </div>
-            <button class="btn-full" style="background:var(--ver);" onclick="aggiungiProdotto()">➕ AGGIUNGI</button>
+            <button id="btn-salva-listino" class="btn-full" style="background:var(--ver);" onclick="salvaProdottoListino()">➕ AGGIUNGI</button>
+            <button id="btn-annulla-listino" class="btn-full" style="background:#888; display:none;" onclick="annullaModificaListino()">✕ ANNULLA MODIFICA</button>
             <p id="msg-listino" style="text-align:center; font-size:0.9rem; display:none; margin-top:5px;"></p>
         </div>
         <div id="listino-lista"></div>
@@ -156,6 +157,7 @@
 
     let ordiniSalvati = [];
     let riders = {};
+    let editListinoId = null;
 
     document.getElementById('data-oggi').textContent = new Date().toLocaleDateString('it-IT', {day:'numeric', month:'long'});
 
@@ -377,17 +379,49 @@
             <div class="sezione" style="margin-bottom:10px;">
                 <h3 style="color:${tipoColore[tipo]};">${tipoLabel[tipo]||tipo}</h3>
                 ${prods.map(p => `
-                    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #f5f5f5;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #f5f5f5; gap:8px;">
                         <div>
                             <div style="font-size:1rem; color:var(--blu);">${p.nome}</div>
-                            <div style="font-size:0.78rem; color:#888;">${p.modalita==='kg'?'Al kg':p.modalita==='qta'?'Prezzo dalla quantità':'Fisso'} ${p.modalita!=='qta'?'· '+p.prezzo.toFixed(2).replace('.',',')+'€':''}</div>
+                            <div style="font-size:0.78rem; color:#888;">${p.modalita==='kg'?'Al kg':p.modalita==='qta'?'Prezzo dalla quantità':'Fisso'} ${p.modalita!=='qta'?'· '+Number(p.prezzo||0).toFixed(2).replace('.',',')+'€':''}</div>
                         </div>
-                        <button class="btn-small" style="background:var(--rosso);" onclick="eliminaProdotto('${p.id}')">🗑</button>
+                        <div style="display:flex; gap:6px; flex-shrink:0;">
+                            <button class="btn-small" style="background:var(--blu);" onclick="iniziaModificaListino('${p.id}')">✏️</button>
+                            <button class="btn-small" style="background:var(--rosso);" onclick="eliminaProdotto('${p.id}')">🗑</button>
+                        </div>
                     </div>`).join('')}
             </div>`).join('');
     }
 
-    function aggiungiProdotto() {
+    function iniziaModificaListino(id) {
+        let p = listino[id];
+        if(!p) return;
+        editListinoId = id;
+        document.getElementById('titolo-form-listino').textContent = '✏️ MODIFICA PRODOTTO';
+        document.getElementById('listino-nome').value = p.nome || '';
+        document.getElementById('listino-tipo').value = String(p.tipo || '0');
+        document.getElementById('listino-prezzo').value = p.prezzo !== undefined ? p.prezzo : '';
+        document.getElementById('listino-modalita').value = p.modalita || 'fisso';
+        let btnSalva = document.getElementById('btn-salva-listino');
+        btnSalva.textContent = '💾 SALVA MODIFICHE';
+        btnSalva.style.background = 'var(--ora)';
+        document.getElementById('btn-annulla-listino').style.display = 'block';
+        document.getElementById('box-form-listino').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function annullaModificaListino() {
+        editListinoId = null;
+        document.getElementById('titolo-form-listino').textContent = '➕ AGGIUNGI PRODOTTO';
+        document.getElementById('listino-nome').value = '';
+        document.getElementById('listino-tipo').value = '0';
+        document.getElementById('listino-prezzo').value = '';
+        document.getElementById('listino-modalita').value = 'fisso';
+        let btnSalva = document.getElementById('btn-salva-listino');
+        btnSalva.textContent = '➕ AGGIUNGI';
+        btnSalva.style.background = 'var(--ver)';
+        document.getElementById('btn-annulla-listino').style.display = 'none';
+    }
+
+    function salvaProdottoListino() {
         let nome = document.getElementById('listino-nome').value.trim().toUpperCase();
         let tipo = document.getElementById('listino-tipo').value;
         let prezzo = parseFloat(document.getElementById('listino-prezzo').value) || 0;
@@ -395,16 +429,26 @@
         let msg = document.getElementById('msg-listino');
         if(!nome) { msg.style.display='block'; msg.style.color='var(--rosso)'; msg.textContent='Inserisci il nome'; return; }
         if(modalita !== 'qta' && prezzo <= 0) { msg.style.display='block'; msg.style.color='var(--rosso)'; msg.textContent='Inserisci il prezzo'; return; }
-        listinoRef.push({nome, tipo, prezzo, modalita}).then(() => {
-            document.getElementById('listino-nome').value = '';
-            document.getElementById('listino-prezzo').value = '';
-            msg.style.display='block'; msg.style.color='var(--ver)'; msg.textContent=`✅ ${nome} aggiunto!`;
-            setTimeout(() => msg.style.display='none', 2000);
-        });
+
+        if(editListinoId) {
+            listinoRef.child(editListinoId).update({nome, tipo, prezzo, modalita}).then(() => {
+                annullaModificaListino();
+                msg.style.display='block'; msg.style.color='var(--ver)'; msg.textContent=`✅ ${nome} aggiornato!`;
+                setTimeout(() => msg.style.display='none', 2000);
+            });
+        } else {
+            listinoRef.push({nome, tipo, prezzo, modalita}).then(() => {
+                document.getElementById('listino-nome').value = '';
+                document.getElementById('listino-prezzo').value = '';
+                msg.style.display='block'; msg.style.color='var(--ver)'; msg.textContent=`✅ ${nome} aggiunto!`;
+                setTimeout(() => msg.style.display='none', 2000);
+            });
+        }
     }
 
     function eliminaProdotto(id) {
         if(!confirm('Eliminare questo prodotto dal listino?')) return;
+        if(editListinoId === id) annullaModificaListino();
         listinoRef.child(id).remove();
     }
 
