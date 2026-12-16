@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-
 <html lang="it">
 <head>
     <meta charset="UTF-8">
@@ -31,9 +30,17 @@
         .stat-totale-big { background: var(--blu); border-radius: 12px; padding: 18px 20px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
         .stat-totale-label { color: rgba(255,255,255,0.7); font-size: 0.9rem; }
         .stat-totale-val { color: var(--giallo); font-size: 2rem; }
-        .stat-rider-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f5f5f5; }
-        .stat-rider-row:last-child { border-bottom: none; }
-        .rider-card { background: white; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; border-left: 6px solid var(--blu); box-shadow: 0 2px 4px rgba(0,0,0,0.07); display: flex; align-items: center; justify-content: space-between; }
+        .rider-conto-card { background: #f4f7f9; border-radius: 10px; padding: 12px; margin-bottom: 10px; border-left: 5px solid var(--blu); }
+        .rider-conto-card:last-child { margin-bottom: 0; }
+        .rider-conto-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
+        .rider-tariffa-badge { font-size: 0.72rem; padding: 3px 8px; border-radius: 20px; background: #e2ebf2; color: var(--blu); }
+        .rider-tariffa-badge.extra { background: #FEE5D4; color: var(--ora); }
+        .rider-conto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.85rem; }
+        .rider-conto-item { background: white; border-radius: 8px; padding: 8px 10px; }
+        .rider-conto-item .k { font-size: 0.7rem; color: #888; text-transform: uppercase; }
+        .rider-conto-item .v { font-size: 1.05rem; margin-top: 2px; }
+        .rider-card { background: white; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; border-left: 6px solid var(--blu); box-shadow: 0 2px 4px rgba(0,0,0,0.07); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+        .tariffa-select { padding: 7px 10px; border: 2px solid var(--bor); border-radius: 8px; font-family: 'Barlow', sans-serif; font-weight: 900; font-size: 0.8rem; color: var(--blu); background: #f4f7f9; outline: none; cursor: pointer; }
         .btn-small { padding: 7px 12px; color: white; border: none; border-radius: 8px; font-family: 'Barlow', sans-serif; font-weight: 900; font-size: 0.82rem; cursor: pointer; }
         .input-big { width: 100%; padding: 12px; border: 2px solid var(--bor); border-radius: 10px; font-size: 1.1rem; margin-bottom: 10px; outline: none; color: var(--blu); background: white; font-weight: 900; font-family: 'Barlow', sans-serif; text-transform: uppercase; }
         .input-big:focus { border-color: var(--ora); }
@@ -45,7 +52,6 @@
 </head>
 <body>
 
-```
 <div class="header-main">
     <span style="font-size:0.8rem;">SAVERIO DELIVERY</span>
     <span style="font-size:1rem; color:var(--giallo);">GESTIONE</span>
@@ -72,6 +78,10 @@
         <div class="sezione">
             <h3>➕ AGGIUNGI RIDER</h3>
             <input type="text" id="nuovo-rider-nome" class="input-big" placeholder="NOME RIDER">
+            <select id="nuovo-rider-tariffa" class="input-big" style="text-transform:none;">
+                <option value="giornata">STANDARD — 10€ FISSO + CONSEGNE AL RIDER</option>
+                <option value="extra">EXTRA — 25€ FISSO, CONSEGNE A TE</option>
+            </select>
             <button class="btn-full" style="background:var(--ver);" onclick="aggiungiRider()">➕ AGGIUNGI</button>
             <p id="msg-rider" style="text-align:center; font-size:0.9rem; display:none; margin-top:5px;"></p>
         </div>
@@ -152,6 +162,7 @@
     db.ref('riders').on('value', snap => {
         riders = snap.val() || {};
         if(document.getElementById('tab2').classList.contains('show')) renderRiderGestione();
+        if(document.getElementById('tab1').classList.contains('show')) renderStat();
     });
 
     db.ref('ordini').on('value', snap => {
@@ -170,7 +181,6 @@
 
     listinoRef.on('value', snap => {
         listino = snap.val() || {};
-        // Carica prodotti predefiniti se listino vuoto
         if(Object.keys(listino).length === 0) {
             let predefiniti = [
                 {nome:'1/2 POLLO', tipo:'1', prezzo:7.50, modalita:'fisso'},
@@ -216,8 +226,6 @@
         const container = document.getElementById('storico-lista');
         container.innerHTML = '<div class="empty-state"><div class="empty-icon">⏳</div><p>Caricamento...</p></div>';
         let filtro = (document.getElementById('filtro-data')?.value || '').trim().toUpperCase();
-
-        // Mappa mesi italiani
         let mesi = {'GENNAIO':'01','FEBBRAIO':'02','MARZO':'03','APRILE':'04','MAGGIO':'05','GIUGNO':'06','LUGLIO':'07','AGOSTO':'08','SETTEMBRE':'09','OTTOBRE':'10','NOVEMBRE':'11','DICEMBRE':'12'};
 
         db.ref('storico').orderByChild('timestamp').once('value', snap => {
@@ -229,11 +237,10 @@
             snap.forEach(child => { let g = child.val(); g._key = child.key; giorni.push(g); });
             giorni.reverse();
 
-            // Filtro
             if(filtro) {
                 let filtroMese = mesi[filtro] || null;
                 giorni = giorni.filter(g => {
-                    if(filtroMese) return g.data && g.data.includes('/' + filtroMese + '/') || g.data.includes('/' + filtroMese);
+                    if(filtroMese) return g.data && (g.data.includes('/' + filtroMese + '/') || g.data.includes('/' + filtroMese));
                     return g.data && g.data.includes(filtro);
                 });
             }
@@ -249,7 +256,6 @@
                 let nCons = ordini.filter(o => o.stato === 'consegnato').length;
                 let fmt = v => v.toFixed(2).replace('.',',') + '€';
 
-                // Calcola statistiche complete
                 let totaleConConsegna=0,totaleProdotti=0,totaleConsegne=0;
                 let totContanti=0,totPOS=0,totPagati=0;
                 let qPizza=0,ePizza=0,qPizzaGF=0,ePizzaGF=0;
@@ -309,8 +315,6 @@
                         </div>
                     </div>
                     <div class="storico-detail" style="display:none; border-top:2px solid #eee; padding-top:10px;">
-
-                        <!-- STATISTICHE COMPLETE -->
                         <div style="background:#f4f7f9; border-radius:8px; padding:10px; margin-bottom:10px;">
                             <div style="font-size:0.75rem; color:#888; text-transform:uppercase; margin-bottom:8px;">💰 INCASSI</div>
                             <div class="stat-riga"><span class="stat-label">Totale prodotti</span><span class="stat-val blu">${fmt(totaleProdotti)}</span></div>
@@ -328,8 +332,6 @@
                             <div class="stat-riga"><span class="stat-label">🥤 Bibite</span><span class="stat-val blu">${qBibite} pz ${fmt(eBibite)}</span></div>
                             <div class="stat-riga"><span class="stat-label">🏪 Banco</span><span class="stat-val giallo">${qBanco} pz ${fmt(eBanco)}</span></div>
                         </div>
-
-                        <!-- LISTA ORDINI -->
                         <div style="font-size:0.75rem; color:#888; text-transform:uppercase; margin-bottom:6px;">📋 ORDINI</div>
                         ${dettagliOrdini}
                         <button onclick="eliminaStorico('${g._key}')" style="margin-top:10px; width:100%; padding:10px; background:var(--rosso); color:white; border:none; border-radius:8px; font-family:'Barlow',sans-serif; font-weight:900; font-size:0.85rem; cursor:pointer;">🗑 ELIMINA QUESTA GIORNATA</button>
@@ -366,7 +368,6 @@
             container.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>Nessun prodotto nel listino</p></div>';
             return;
         }
-        // Raggruppa per tipo
         let gruppi = {};
         Object.entries(listino).forEach(([id, p]) => {
             if(!gruppi[p.tipo]) gruppi[p.tipo] = [];
@@ -407,6 +408,11 @@
         listinoRef.child(id).remove();
     }
 
+    function parseTotaleOrdine(o) {
+        let totStr = (o.tot || '0').toString().replace(/[€\s]/g, '').replace(',', '.');
+        return parseFloat(totStr) || 0;
+    }
+
     function renderStat() {
         const container = document.getElementById('stat-content');
         if(ordiniSalvati.length === 0) {
@@ -416,12 +422,25 @@
         let totaleConConsegna=0,totaleProdotti=0,totaleConsegne=0;
         let totContanti=0,totPOS=0,totPagati=0;
         let qPizza=0,ePizza=0,qPizzaGF=0,ePizzaGF=0;
-        let qPolloNum=0,ePollo=0; // qPolloNum in mezzi (es. 1/2=0.5, 1=1)
+        let qPolloNum=0,ePollo=0;
         let qCosce=0,eCosce=0;
         let qBibite=0,eBibite=0,qBanco=0,eBanco=0;
         let riderStats={};
 
-        // Funzione per parsare quantità frazioni
+        Object.entries(riders).forEach(([id, r]) => {
+            riderStats[id] = {
+                nome: r.nome || 'Rider',
+                tariffa: r.tipoCompenso === 'extra' ? 'extra' : 'giornata',
+                cons: 0,
+                assegnatiAttivi: 0,
+                tempi: [],
+                contantiMano: 0,
+                posVal: 0,
+                pagatiVal: 0,
+                sommaConsegne: 0
+            };
+        });
+
         function parseQta(q) {
             let s = (q||'1').toString().trim();
             if(s.includes('/')) {
@@ -431,7 +450,6 @@
             return parseFloat(s) || 1;
         }
 
-        // Funzione per formattare mezzi polli
         function fmtPollo(n) {
             let interi = Math.floor(n);
             let resto = n - interi;
@@ -442,14 +460,17 @@
         }
 
         ordiniSalvati.forEach(o => {
-            let totStr=(o.tot||'0').toString().replace(/[€\s]/g,'').replace(',','.');
-            let totOrdine=parseFloat(totStr)||0;
-            let costoC=parseFloat(o.costoCons)||0;
-            let prodotti=totOrdine-costoC;
-            totaleConConsegna+=totOrdine; totaleProdotti+=prodotti; totaleConsegne+=costoC;
-            if(o.pay==='CONTANTI') totContanti+=prodotti;
-            else if(o.pay==='POS') totPOS+=prodotti;
-            else if(o.pay==='PAGATO') totPagati+=prodotti;
+            let totOrdine = parseTotaleOrdine(o);
+            let costoC = parseFloat(o.costoCons) || 0;
+            let prodotti = totOrdine - costoC;
+            totaleConConsegna += totOrdine;
+            totaleProdotti += prodotti;
+            totaleConsegne += costoC;
+
+            if(o.pay === 'CONTANTI') totContanti += prodotti;
+            else if(o.pay === 'POS') totPOS += prodotti;
+            else if(o.pay === 'PAGATO') totPagati += prodotti;
+
             (o.prodotti||[]).forEach(p => {
                 let v=parseFloat(p.v)||0;
                 let tipo=p.tipo||'0';
@@ -469,13 +490,36 @@
                 } else if(tipo==='2'){qBibite+=parseInt(p.q)||1;eBibite+=v;}
                 else if(tipo==='3'){qBanco+=parseInt(p.q)||1;eBanco+=v;}
             });
-            if(o.riderId&&o.stato==='consegnato'){
-                if(!riderStats[o.riderId]) riderStats[o.riderId]={cons:0,tempi:[]};
-                riderStats[o.riderId].cons++;
-                if(o.tsAssegnato&&o.tsConsegnato){
-                    let min=Math.round((o.tsConsegnato-o.tsAssegnato)/60000);
-                    if(min>0&&min<120) riderStats[o.riderId].tempi.push(min);
+
+            if(o.riderId && (o.stato === 'consegnato' || o.stato === 'assegnato')) {
+                if(!riderStats[o.riderId]) {
+                    riderStats[o.riderId] = {
+                        nome: riders[o.riderId]?.nome || 'Rider',
+                        tariffa: riders[o.riderId]?.tipoCompenso === 'extra' ? 'extra' : 'giornata',
+                        cons: 0,
+                        assegnatiAttivi: 0,
+                        tempi: [],
+                        contantiMano: 0,
+                        posVal: 0,
+                        pagatiVal: 0,
+                        sommaConsegne: 0
+                    };
                 }
+                let rs = riderStats[o.riderId];
+                if(o.stato === 'consegnato') {
+                    rs.cons++;
+                    if(o.tsAssegnato && o.tsConsegnato) {
+                        let min = Math.round((o.tsConsegnato - o.tsAssegnato) / 60000);
+                        if(min > 0 && min < 120) rs.tempi.push(min);
+                    }
+                } else {
+                    rs.assegnatiAttivi++;
+                }
+
+                rs.sommaConsegne += costoC;
+                if(o.pay === 'CONTANTI') rs.contantiMano += totOrdine;
+                else if(o.pay === 'POS') rs.posVal += totOrdine;
+                else if(o.pay === 'PAGATO') rs.pagatiVal += totOrdine;
             }
         });
 
@@ -483,16 +527,47 @@
         let nCons=ordiniSalvati.filter(o=>o.stato==='consegnato').length;
         let fmt=v=>v.toFixed(2).replace('.',',')+'€';
 
-        let riderHtml=Object.keys(riderStats).length===0
-            ?'<div style="color:#aaa;font-size:0.9rem;padding:8px 0;">Nessuna consegna completata</div>'
-            :Object.entries(riderStats).map(([id,s])=>{
-                let nome=riders[id]?.nome||'Rider';
-                let tm=s.tempi.length>0?Math.round(s.tempi.reduce((a,b)=>a+b,0)/s.tempi.length):null;
-                return `<div class="stat-rider-row">
-                    <span style="font-size:1.1rem;color:var(--blu);">🛵 ${nome}</span>
-                    <div style="text-align:right;">
-                        <div style="font-size:1.3rem;color:var(--ora);">${s.cons} cons.</div>
-                        ${tm?`<div style="font-size:0.8rem;color:#888;">⏱ ~${tm} min/cons.</div>`:''}
+        let attiviRider = Object.entries(riderStats).filter(([id, s]) => s.cons > 0 || s.assegnatiAttivi > 0);
+        let riderHtml = attiviRider.length === 0
+            ? '<div style="color:#aaa;font-size:0.9rem;padding:8px 0;">Nessun ordine assegnato o consegnato oggi</div>'
+            : attiviRider.map(([id, s]) => {
+                let isExtra = s.tariffa === 'extra';
+                let compensoRider = isExtra ? 25 : (10 + s.sommaConsegne);
+                let saldoNetto = s.contantiMano - compensoRider;
+                let saldoLabel = saldoNetto >= 0
+                    ? `Ti dà: ${fmt(saldoNetto)}`
+                    : `Devi dargli: ${fmt(Math.abs(saldoNetto))}`;
+                let saldoColor = saldoNetto >= 0 ? 'verde' : 'rosso';
+                let tm = s.tempi.length > 0 ? ` · ⏱ ~${Math.round(s.tempi.reduce((a,b)=>a+b,0)/s.tempi.length)}m` : '';
+                let badgeTariffa = isExtra
+                    ? '<span class="rider-tariffa-badge extra">EXTRA · 25€ FISSI (CONS. A TE)</span>'
+                    : '<span class="rider-tariffa-badge">STANDARD · 10€ + CONSEGNE</span>';
+
+                return `<div class="rider-conto-card">
+                    <div class="rider-conto-top">
+                        <div>
+                            <span style="font-size:1.15rem;color:var(--blu);">🛵 ${s.nome}</span>
+                            <span style="font-size:0.8rem;color:#888;margin-left:6px;">${s.cons} cons.${s.assegnatiAttivi>0?' ('+s.assegnatiAttivi+' in corso)':''}${tm}</span>
+                        </div>
+                        ${badgeTariffa}
+                    </div>
+                    <div class="rider-conto-grid">
+                        <div class="rider-conto-item">
+                            <div class="k">Contanti in mano</div>
+                            <div class="v blu">${fmt(s.contantiMano)}</div>
+                        </div>
+                        <div class="rider-conto-item">
+                            <div class="k">Compenso rider</div>
+                            <div class="v arancio">${fmt(compensoRider)}</div>
+                        </div>
+                        <div class="rider-conto-item">
+                            <div class="k">POS / Pagati prima</div>
+                            <div class="v grigio">${fmt(s.posVal + s.pagatiVal)}</div>
+                        </div>
+                        <div class="rider-conto-item">
+                            <div class="k">Saldo fine serata</div>
+                            <div class="v ${saldoColor}">${saldoLabel}</div>
+                        </div>
                     </div>
                 </div>`;
             }).join('');
@@ -527,7 +602,7 @@
                 <div class="stat-riga"><span class="stat-label">🥤 Bibite</span><span class="stat-val blu">${qBibite} pz &nbsp; ${fmt(eBibite)}</span></div>
                 <div class="stat-riga"><span class="stat-label">🏪 Banco</span><span class="stat-val giallo">${qBanco} pz &nbsp; ${fmt(eBanco)}</span></div>
             </div>
-            <div class="sezione"><h3>🛵 RIDER</h3>${riderHtml}</div>`;
+            <div class="sezione"><h3>🛵 CONTI RIDER GIORNALIERI</h3>${riderHtml}</div>`;
     }
 
     function renderRiderGestione() {
@@ -536,21 +611,35 @@
             container.innerHTML='<div class="empty-state"><div class="empty-icon">🛵</div><p>Nessun rider</p></div>';
             return;
         }
-        container.innerHTML=Object.entries(riders).map(([id,r])=>`
-            <div class="rider-card">
-                <span style="font-size:1.2rem;color:var(--blu);">🛵 ${r.nome}</span>
-                <div style="display:flex;gap:8px;">
+        container.innerHTML=Object.entries(riders).map(([id,r])=>{
+            let tipo = r.tipoCompenso === 'extra' ? 'extra' : 'giornata';
+            return `<div class="rider-card">
+                <div>
+                    <div style="font-size:1.2rem;color:var(--blu);">🛵 ${r.nome}</div>
+                    <div style="font-size:0.75rem;color:#888;">${tipo==='extra'?'25€ fisso · consegne a te':'10€ fisso + consegne al rider'}</div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <select class="tariffa-select" onchange="cambiaTariffaRider('${id}', this.value)">
+                        <option value="giornata" ${tipo==='giornata'?'selected':''}>10€ + CONS.</option>
+                        <option value="extra" ${tipo==='extra'?'selected':''}>25€ EXTRA</option>
+                    </select>
                     <button class="btn-small" style="background:var(--ora);" onclick="resetPinRider('${id}','${r.nome}')">🔑 PIN</button>
                     <button class="btn-small" style="background:var(--rosso);" onclick="rimuoviRider('${id}','${r.nome}')">🗑</button>
                 </div>
-            </div>`).join('');
+            </div>`;
+        }).join('');
+    }
+
+    function cambiaTariffaRider(id, nuovaTariffa) {
+        db.ref('riders').child(id).update({ tipoCompenso: nuovaTariffa });
     }
 
     function aggiungiRider(){
         let nome=document.getElementById('nuovo-rider-nome').value.trim().toUpperCase();
+        let tipoCompenso=document.getElementById('nuovo-rider-tariffa').value || 'giornata';
         let msg=document.getElementById('msg-rider');
         if(!nome){msg.style.display='block';msg.style.color='var(--rosso)';msg.textContent='Inserisci il nome';return;}
-        db.ref('riders').push({nome,pin:'0000'}).then(()=>{
+        db.ref('riders').push({nome,pin:'0000',tipoCompenso}).then(()=>{
             document.getElementById('nuovo-rider-nome').value='';
             msg.style.display='block';msg.style.color='var(--ver)';msg.textContent=`✅ ${nome} aggiunto (PIN: 0000)`;
             setTimeout(()=>msg.style.display='none',3000);
@@ -598,7 +687,6 @@
         alert('✅ Reset completato.');
     }
 </script>
-```
 
 </body>
 </html>
