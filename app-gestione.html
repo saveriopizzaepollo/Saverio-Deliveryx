@@ -10,8 +10,8 @@
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Barlow', sans-serif; font-weight: 900; }
         body { background: var(--blu); color: white; height: 100vh; width: 100vw; overflow: hidden; position: fixed; }
         .header-main { position: fixed; top: 0; left: 0; right: 0; height: 75px; background: var(--blu); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 4px solid var(--ora); z-index: 1000; }
-        .nav-bar { position: fixed; top: 75px; left: 0; right: 0; height: 60px; background: #f4f7f9; display: flex; padding: 5px; gap: 5px; z-index: 999; }
-        .nav-btn { flex: 1; border: none; border-radius: 8px; background: #D0DCE8; color: var(--blu); font-size: 0.75rem; cursor: pointer; text-transform: uppercase; font-family: 'Barlow', sans-serif; font-weight: 900; }
+        .nav-bar { position: fixed; top: 75px; left: 0; right: 0; height: 60px; background: #f4f7f9; display: flex; padding: 5px; gap: 4px; z-index: 999; }
+        .nav-btn { flex: 1; border: none; border-radius: 8px; background: #D0DCE8; color: var(--blu); font-size: 0.68rem; cursor: pointer; text-transform: uppercase; font-family: 'Barlow', sans-serif; font-weight: 900; padding: 0 2px; }
         .nav-btn.active { background: var(--ora); color: white; }
         .content-area { position: absolute; top: 135px; bottom: 0; left: 0; right: 0; overflow-y: auto; background: #f4f7f9; color: var(--blu); padding: 15px; }
         .tab-content { display: none; }
@@ -64,6 +64,7 @@
     <button class="nav-btn" id="btn-t3" onclick="showTab(3)">GIORNATA</button>
     <button class="nav-btn" id="btn-t4" onclick="showTab(4)">STORICO</button>
     <button class="nav-btn" id="btn-t5" onclick="showTab(5)">LISTINO</button>
+    <button class="nav-btn" id="btn-t6" onclick="showTab(6)">TASTI</button>
 </div>
 
 <div class="content-area">
@@ -135,6 +136,33 @@
         <div id="listino-lista"></div>
     </div>
 
+    <!-- ── GESTIONE TASTI RAPIDI ── -->
+    <div id="tab6" class="tab-content">
+        <div class="sezione" id="box-form-tasto">
+            <h3 id="titolo-form-tasto">⚡ AGGIUNGI TASTO RAPIDO</h3>
+            <label style="font-size:0.8rem; color:#888; display:block; margin-bottom:4px;">SCEGLI DAL LISTINO (OPZIONALE)</label>
+            <select id="tasto-select-listino" class="input-big" onchange="onSelectListinoPerTasto()" style="font-size:0.95rem;">
+                <option value="">— COMPILA A MANO —</option>
+            </select>
+            <input type="text" id="tasto-label" class="input-big" placeholder="SCRITTA SUL TASTO (ES. 1 POLLO)">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+                <input type="text" id="tasto-qta" class="input-big" placeholder="QTA (ES. 1 O 1/2)" style="margin-bottom:0;">
+                <select id="tasto-tipo" style="padding:12px; border:2px solid var(--bor); border-radius:10px; font-size:0.95rem; font-family:'Barlow',sans-serif; font-weight:900; color:var(--blu); background:white; outline:none;">
+                    <option value="0">🍕 PIZZERIA</option>
+                    <option value="1">🍗 POLLO</option>
+                    <option value="4">🟠 COSCIA</option>
+                    <option value="2">🔵 BIBITE</option>
+                    <option value="3">🟡 BANCO</option>
+                </select>
+            </div>
+            <input type="text" id="tasto-nome" class="input-big" placeholder="PRODOTTO INSERITO (ES. POLLO)">
+            <button id="btn-salva-tasto" class="btn-full" style="background:var(--ver);" onclick="salvaTastoRapido()">⚡ SALVA TASTO</button>
+            <button id="btn-annulla-tasto" class="btn-full" style="background:#888; display:none;" onclick="annullaModificaTasto()">✕ ANNULLA MODIFICA</button>
+            <p id="msg-tasto" style="text-align:center; font-size:0.9rem; display:none; margin-top:5px;"></p>
+        </div>
+        <div id="tasti-lista-gestione"></div>
+    </div>
+
 </div>
 
 <div id="fb-status">⚪ connecting...</div>
@@ -154,10 +182,22 @@
     };
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
+    const tastiRapidiRef = db.ref('tastiRapidi');
+
+    const TASTI_DEFAULT = [
+        { label: '1/2 POLLO', qta: '1/2', nome: 'POLLO', tipo: '1' },
+        { label: '1 POLLO', qta: '1', nome: 'POLLO', tipo: '1' },
+        { label: '1 1/2 POLLO', qta: '1 1/2', nome: 'POLLO', tipo: '1' },
+        { label: '2 POLLI', qta: '2', nome: 'POLLO', tipo: '1' },
+        { label: 'BOTT COCA', qta: '1', nome: 'BOTT COCA', tipo: '2' },
+        { label: 'LATT COCA', qta: '1', nome: 'LATT COCA', tipo: '2' }
+    ];
 
     let ordiniSalvati = [];
     let riders = {};
+    let tastiRapidi = {};
     let editListinoId = null;
+    let editTastoId = null;
 
     document.getElementById('data-oggi').textContent = new Date().toLocaleDateString('it-IT', {day:'numeric', month:'long'});
 
@@ -176,6 +216,16 @@
 
     db.ref('.info/connected').on('value', snap => {
         document.getElementById('fb-status').textContent = snap.val() ? '🟢 sync' : '🔴 offline';
+    });
+
+    tastiRapidiRef.on('value', snap => {
+        const val = snap.val();
+        if(!val) {
+            TASTI_DEFAULT.forEach(t => tastiRapidiRef.push(t));
+            return;
+        }
+        tastiRapidi = val;
+        if(document.getElementById('tab6').classList.contains('show')) renderTastiGestione();
     });
 
     let listino = {};
@@ -210,6 +260,7 @@
             ];
             predefiniti.forEach(p => listinoRef.push(p));
         }
+        popolaSelectListinoPerTasto();
         if(document.getElementById('tab5').classList.contains('show')) renderListino();
     });
 
@@ -222,6 +273,117 @@
         if(n===2) renderRiderGestione();
         if(n===4) renderStorico();
         if(n===5) renderListino();
+        if(n===6) { popolaSelectListinoPerTasto(); renderTastiGestione(); }
+    }
+
+    // ── GESTIONE TASTI RAPIDI ──────────────────────────────────────
+    function popolaSelectListinoPerTasto() {
+        const sel = document.getElementById('tasto-select-listino');
+        if(!sel) return;
+        const voci = Object.entries(listino)
+            .map(([id, p]) => ({ id, ...p }))
+            .sort((a,b) => (a.nome||'').localeCompare(b.nome||''));
+        sel.innerHTML = '<option value="">— COMPILA A MANO —</option>' +
+            voci.map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+    }
+
+    function onSelectListinoPerTasto() {
+        const id = document.getElementById('tasto-select-listino').value;
+        if(!id || !listino[id]) return;
+        const p = listino[id];
+        const qtaAttuale = document.getElementById('tasto-qta').value.trim() || '1';
+        document.getElementById('tasto-nome').value = (p.nome || '').toUpperCase();
+        document.getElementById('tasto-tipo').value = String(p.tipo || '0');
+        if(!document.getElementById('tasto-qta').value.trim()) {
+            document.getElementById('tasto-qta').value = qtaAttuale;
+        }
+        document.getElementById('tasto-label').value = `${qtaAttuale} ${(p.nome || '').toUpperCase()}`.trim();
+    }
+
+    function renderTastiGestione() {
+        const container = document.getElementById('tasti-lista-gestione');
+        const entries = Object.entries(tastiRapidi || {});
+        if(entries.length === 0) {
+            container.innerHTML = '<div class="empty-state"><div class="empty-icon">⚡</div><p>Nessun tasto rapido configurato</p></div>';
+            return;
+        }
+        container.innerHTML = `<div class="sezione">
+            <h3>⚡ TASTI ATTIVI IN DELIVERYX (${entries.length})</h3>
+            ${entries.map(([id, t]) => `
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #f5f5f5; gap:8px;">
+                    <div>
+                        <div style="font-size:1rem; color:var(--blu);">${(t.label || t.nome || '').toUpperCase()}</div>
+                        <div style="font-size:0.78rem; color:#888;">Qta: <b>${t.qta || '1'}</b> · Prodotto: <b>${(t.nome || '').toUpperCase()}</b> · ${tipoLabel[String(t.tipo||'0')]||''}</div>
+                    </div>
+                    <div style="display:flex; gap:6px; flex-shrink:0;">
+                        <button class="btn-small" style="background:var(--blu);" onclick="iniziaModificaTasto('${id}')">✏️</button>
+                        <button class="btn-small" style="background:var(--rosso);" onclick="eliminaTastoRapido('${id}')">🗑</button>
+                    </div>
+                </div>`).join('')}
+        </div>`;
+    }
+
+    function iniziaModificaTasto(id) {
+        const t = tastiRapidi[id];
+        if(!t) return;
+        editTastoId = id;
+        document.getElementById('titolo-form-tasto').textContent = '✏️ MODIFICA TASTO RAPIDO';
+        document.getElementById('tasto-select-listino').value = '';
+        document.getElementById('tasto-label').value = t.label || '';
+        document.getElementById('tasto-qta').value = t.qta || '1';
+        document.getElementById('tasto-nome').value = t.nome || '';
+        document.getElementById('tasto-tipo').value = String(t.tipo || '0');
+        const btn = document.getElementById('btn-salva-tasto');
+        btn.textContent = '💾 SALVA MODIFICHE TASTO';
+        btn.style.background = 'var(--ora)';
+        document.getElementById('btn-annulla-tasto').style.display = 'block';
+        document.getElementById('box-form-tasto').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function annullaModificaTasto() {
+        editTastoId = null;
+        document.getElementById('titolo-form-tasto').textContent = '⚡ AGGIUNGI TASTO RAPIDO';
+        document.getElementById('tasto-select-listino').value = '';
+        document.getElementById('tasto-label').value = '';
+        document.getElementById('tasto-qta').value = '';
+        document.getElementById('tasto-nome').value = '';
+        document.getElementById('tasto-tipo').value = '0';
+        const btn = document.getElementById('btn-salva-tasto');
+        btn.textContent = '⚡ SALVA TASTO';
+        btn.style.background = 'var(--ver)';
+        document.getElementById('btn-annulla-tasto').style.display = 'none';
+    }
+
+    function salvaTastoRapido() {
+        const nome = document.getElementById('tasto-nome').value.trim().toUpperCase();
+        const qta = (document.getElementById('tasto-qta').value.trim() || '1').toUpperCase();
+        const label = (document.getElementById('tasto-label').value.trim() || `${qta} ${nome}`).toUpperCase();
+        const tipo = document.getElementById('tasto-tipo').value;
+        const msg = document.getElementById('msg-tasto');
+        if(!nome) {
+            msg.style.display='block'; msg.style.color='var(--rosso)'; msg.textContent='Inserisci il nome del prodotto';
+            return;
+        }
+        const payload = { label, qta, nome, tipo };
+        if(editTastoId) {
+            tastiRapidiRef.child(editTastoId).update(payload).then(() => {
+                annullaModificaTasto();
+                msg.style.display='block'; msg.style.color='var(--ver)'; msg.textContent='✅ Tasto aggiornato!';
+                setTimeout(() => msg.style.display='none', 2000);
+            });
+        } else {
+            tastiRapidiRef.push(payload).then(() => {
+                annullaModificaTasto();
+                msg.style.display='block'; msg.style.color='var(--ver)'; msg.textContent='✅ Tasto aggiunto!';
+                setTimeout(() => msg.style.display='none', 2000);
+            });
+        }
+    }
+
+    function eliminaTastoRapido(id) {
+        if(!confirm('Eliminare questo tasto rapido?')) return;
+        if(editTastoId === id) annullaModificaTasto();
+        tastiRapidiRef.child(id).remove();
     }
 
     function renderStorico() {
