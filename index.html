@@ -45,8 +45,9 @@
         .quick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 8px; }
         .quick-btn { padding: 11px 6px; border: 2px solid var(--blu); border-radius: 10px; background: white; color: var(--blu); font-size: 0.8rem; font-weight: 900; cursor: pointer; text-align: center; transition: transform 0.08s ease; }
         .quick-btn:active { transform: scale(0.96); }
-        .quick-btn.pollo { border-color: var(--rosso); color: var(--rosso); background: #fff5f5; }
-        .quick-btn.bibita { border-color: var(--bibite); color: var(--bibite); background: #f2f7ff; }
+        .quick-btn.tipo-1, .quick-btn.tipo-4 { border-color: var(--rosso); color: var(--rosso); background: #fff5f5; }
+        .quick-btn.tipo-2 { border-color: var(--bibite); color: var(--bibite); background: #f2f7ff; }
+        .quick-btn.tipo-3 { border-color: #8B6914; color: #8B6914; background: #fffbf0; }
 
         .extra-bar { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; }
         .extra-label { font-size: 0.72rem; color: #555; text-transform: uppercase; white-space: nowrap; }
@@ -230,14 +231,7 @@
             <div class="section-divider"></div>
 
             <span class="section-label">⚡ TASTI RAPIDI</span>
-            <div class="quick-grid">
-                <button type="button" class="quick-btn pollo" onclick="inserisciRapido('1/2', 'POLLO', '1')">1/2 POLLO</button>
-                <button type="button" class="quick-btn pollo" onclick="inserisciRapido('1', 'POLLO', '1')">1 POLLO</button>
-                <button type="button" class="quick-btn pollo" onclick="inserisciRapido('1 1/2', 'POLLO', '1')">1 1/2 POLLO</button>
-                <button type="button" class="quick-btn pollo" onclick="inserisciRapido('2', 'POLLO', '1')">2 POLLI</button>
-                <button type="button" class="quick-btn bibita" onclick="inserisciRapido('1', 'BOTT COCA', '2')">BOTT COCA</button>
-                <button type="button" class="quick-btn bibita" onclick="inserisciRapido('1', 'LATT COCA', '2')">LATT COCA</button>
-            </div>
+            <div id="quick-grid" class="quick-grid"></div>
 
             <div class="extra-bar">
                 <span class="extra-label">AGGIUNTA RIGA:</span>
@@ -337,11 +331,21 @@
     const db = firebase.database();
     const ordiniRef = db.ref('ordini');
     const contatoreRef = db.ref('contatore');
+    const tastiRapidiRef = db.ref('tastiRapidi');
+
+    const TASTI_DEFAULT = [
+        { label: '1/2 POLLO', qta: '1/2', nome: 'POLLO', tipo: '1' },
+        { label: '1 POLLO', qta: '1', nome: 'POLLO', tipo: '1' },
+        { label: '1 1/2 POLLO', qta: '1 1/2', nome: 'POLLO', tipo: '1' },
+        { label: '2 POLLI', qta: '2', nome: 'POLLO', tipo: '1' },
+        { label: 'BOTT COCA', qta: '1', nome: 'BOTT COCA', tipo: '2' },
+        { label: 'LATT COCA', qta: '1', nome: 'LATT COCA', tipo: '2' }
+    ];
 
     let sCost = 0, sCostSelected = false, sCustomCostActive = false, selectedOra = "";
     let sPay = "", currentOrderNum = 1;
     let ordiniSalvati = [], editKey = null, editStatoPrecedente = null;
-    let riders = {}, clienti = {}, listino = {};
+    let riders = {}, clienti = {}, listino = {}, tastiRapidi = [];
     let selezionatiStampa = new Set();
     let filtroNonStampati = false;
     let lastActiveRow = -1;
@@ -365,7 +369,7 @@
         let btnId = n===4?'btn-t4':n===5?'btn-t5':n===6?'btn-t6':n===8?'btn-t8':'btn-t1';
         document.getElementById(btnId).classList.add('active');
         updateRiepilogo();
-        if(n===1) renderOrariButtons();
+        if(n===1) { renderOrariButtons(); renderTastiRapidi(); }
         if(n===5) renderConsegne();
         if(n===6) renderOrari();
         if(n===8) renderConsegnati();
@@ -386,7 +390,17 @@
             root.appendChild(row);
         }
         renderOrariButtons();
+        renderTastiRapidi();
         db.ref('listino').on('value', snap => { listino = snap.val() || {}; });
+        tastiRapidiRef.on('value', snap => {
+            const val = snap.val();
+            if(val && typeof val === 'object') {
+                tastiRapidi = Object.entries(val).map(([id, item]) => ({ id, ...item }));
+            } else {
+                tastiRapidi = [];
+            }
+            renderTastiRapidi();
+        });
         ordiniRef.on('value', (snapshot) => {
             ordiniSalvati = [];
             snapshot.forEach((child) => { let o = child.val(); o._key = child.key; ordiniSalvati.push(o); });
@@ -408,6 +422,19 @@
         db.ref('.info/connected').on('value', (snap) => {
             document.getElementById('fb-status').textContent = snap.val() ? '🟢 sync' : '🔴 offline';
         });
+    }
+
+    function renderTastiRapidi() {
+        const grid = document.getElementById('quick-grid');
+        if(!grid) return;
+        const lista = tastiRapidi.length > 0 ? tastiRapidi : TASTI_DEFAULT;
+        grid.innerHTML = lista.map((t, idx) => {
+            const tipo = String(t.tipo || '0');
+            const qtaEsc = String(t.qta || '1').replace(/'/g, "\\'");
+            const nomeEsc = String(t.nome || '').toUpperCase().replace(/'/g, "\\'");
+            const labelEsc = (t.label || t.nome || 'TASTO').toUpperCase();
+            return `<button type="button" class="quick-btn tipo-${tipo}" onclick="inserisciRapido('${qtaEsc}', '${nomeEsc}', '${tipo}')">${labelEsc}</button>`;
+        }).join('');
     }
 
     function setActiveRow(i) {
@@ -597,11 +624,9 @@
     function trovaProdottoListino(gustoUpper) {
         if(!listino || !gustoUpper) return null;
         let voci = Object.values(listino).filter(p => p && p.nome);
-        // 1. Match esatto
         for(let p of voci) {
             if(p.nome.toUpperCase() === gustoUpper) return p;
         }
-        // 2. Match per prefisso più lungo (es. "POLLO PSEP" -> "POLLO", "MARGHERITA FUNGHI" -> "MARGHERITA")
         let match = null;
         for(let p of voci) {
             let nomeL = p.nome.toUpperCase();
